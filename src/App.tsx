@@ -1,0 +1,775 @@
+import { useMemo, useState } from 'react';
+import {
+  BarChart3,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  ReceiptText,
+  ScanBarcode,
+  Search,
+  Smartphone,
+  X,
+} from 'lucide-react';
+import { BarcodeScanner } from './components/BarcodeScanner';
+import { MonthlyStatsView } from './components/MonthlyStatsView';
+import { AppSettingsView, OfflineIndicator, PWAInstallButton } from './components/PWAInstallPanel';
+import { VoucherDetailSheet } from './components/VoucherDetailSheet';
+import { VoucherFormSheet } from './components/VoucherFormSheet';
+import { useVouchers } from './hooks/useVouchers';
+import type { AppTab, ParsedBarcodeResult, Voucher } from './types/voucher';
+import {
+  formatBarcodeDisplay,
+  formatDateTimePL,
+  formatMonthLabel,
+  formatPLN,
+  getCurrentMonthKey,
+  getMonthKey,
+  getStorePreset,
+  shiftMonthKey,
+} from './utils/voucherParser';
+
+type StatusFilter = 'all' | 'active' | 'redeemed';
+
+export default function App() {
+  const {
+    vouchers,
+    lastStore,
+    addVoucher,
+    updateVoucher,
+    toggleRedeemed,
+    deleteVoucher,
+    findDuplicateByCode,
+    loadSampleVouchers,
+    importVouchersFromJSON,
+    clearAllVouchers,
+  } = useVouchers();
+
+  const [activeTab, setActiveTab] = useState<AppTab>('vouchers');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [storeFilter, setStoreFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Sheets state
+  const [pendingScan, setPendingScan] = useState<ParsedBarcodeResult | null>(null);
+  const [editingVoucher, setEditingVoucher] = useState<Voucher | null>(null);
+  const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    window.setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  };
+
+  const selectedVoucher = useMemo(
+    () => vouchers.find((v) => v.id === selectedVoucherId) || null,
+    [vouchers, selectedVoucherId]
+  );
+
+  // Vouchers for the currently selected month
+  const monthVouchers = useMemo(
+    () =>
+      vouchers
+        .filter((v) => getMonthKey(v.scannedAt) === selectedMonth)
+        .sort((a, b) => new Date(b.scannedAt).getTime() - new Date(a.scannedAt).getTime()),
+    [vouchers, selectedMonth]
+  );
+
+  // Monthly summary metrics
+  const monthSummary = useMemo(() => {
+    let totalAmount = 0;
+    let activeAmount = 0;
+    let redeemedAmount = 0;
+    let activeCount = 0;
+    let redeemedCount = 0;
+
+    for (const v of monthVouchers) {
+      totalAmount += v.amount;
+      if (v.status === 'active') {
+        activeAmount += v.amount;
+        activeCount += 1;
+      } else {
+        redeemedAmount += v.amount;
+        redeemedCount += 1;
+      }
+    }
+
+    return {
+      totalAmount,
+      activeAmount,
+      redeemedAmount,
+      count: monthVouchers.length,
+      activeCount,
+      redeemedCount,
+    };
+  }, [monthVouchers]);
+
+  // Distinct stores present in selected month (for store breakdown / quick filter)
+  const monthStores = useMemo(() => {
+    const map = new Map<string, { store: string; amount: number; count: number }>();
+    for (const v of monthVouchers) {
+      const cur = map.get(v.store) || { store: v.store, amount: 0, count: 0 };
+      cur.amount += v.amount;
+      cur.count += 1;
+      map.set(v.store, cur);
+    }
+    return Array.from(map.values()).sort((a, b) => b.amount - a.amount);
+  }, [monthVouchers]);
+
+  // Filtered list
+  const filteredVouchers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return monthVouchers.filter((v) => {
+      if (statusFilter !== 'all' && v.status !== statusFilter) return false;
+      if (storeFilter !== 'all' && v.store !== storeFilter) return false;
+      if (q) {
+        const hay = `${v.store} ${v.code} ${v.note || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [monthVouchers, statusFilter, storeFilter, searchQuery]);
+
+  const handleBarcodeDetected = (result: ParsedBarcodeResult) => {
+    setEditingVoucher(null);
+    setPendingScan(result);
+  };
+
+  const handleSaveVoucher = (data: {
+    code: string;
+    format: string;
+    store: string;
+    amount: number;
+    bottlesCount?: number;
+    note?: string;
+    scannedAt: string;
+  }) => {
+    if (editingVoucher) {
+      updateVoucher(editingVoucher.id, data);
+      setEditingVoucher(null);
+      setSelectedMonth(getMonthKey(data.scannedAt));
+      showToast(`Zaktualizowano kupon (${data.store} · ${formatPLN(data.amount)})`);
+    } else {
+      addVoucher(data);
+      setPendingScan(null);
+      setSelectedMonth(getMonthKey(data.scannedAt));
+      setActiveTab('vouchers');
+      showToast(`Zapisano kupon: ${data.store} · ${formatPLN(data.amount)}`);
+    }
+  };
+
+  const handleSelectMonth = (nextMonth: string) => {
+    setSelectedMonth(nextMonth);
+    setStoreFilter('all');
+  };
+
+  const navItems: Array<{ id: AppTab; label: string; icon: typeof ReceiptText }> = [
+    { id: 'vouchers', label: 'Kupony', icon: ReceiptText },
+    { id: 'scanner', label: 'Skanuj', icon: ScanBarcode },
+    { id: 'stats', label: 'Statystyki', icon: BarChart3 },
+    { id: 'app', label: 'Aplikacja', icon: Smartphone },
+  ];
+
+  const isFormOpen = Boolean(pendingScan || editingVoucher);
+  const duplicateForPending = pendingScan ? findDuplicateByCode(pendingScan.code) : undefined;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F6F8F7] text-[#111814]">
+      {/* Desktop Top Navigation Bar (Strict 3-Zone Contract) */}
+      <header className="hidden lg:block sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#E2E7E4]">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+          <button
+            type="button"
+            onClick={() => setActiveTab('vouchers')}
+            className="font-display text-xl font-bold tracking-tight text-[#111814] whitespace-nowrap shrink-0"
+          >
+            KaucjaBox
+          </button>
+
+          <nav className="flex items-center gap-7 text-sm font-medium text-[#526058]" aria-label="Nawigacja główna">
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'border-[#0D6E4F] text-[#111814] font-semibold'
+                      : 'border-transparent hover:text-[#111814]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('scanner')}
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E] transition-colors whitespace-nowrap shrink-0"
+            >
+              <ScanBarcode className="w-4 h-4 shrink-0" />
+              <span>Skanuj kod</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Compact Sticky Top Bar (52px) */}
+      <header className="lg:hidden sticky top-0 z-30 h-[52px] px-4 bg-white/90 backdrop-blur-md border-b border-[#E2E7E4] flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('vouchers')}
+          className="font-display text-lg font-bold tracking-tight text-[#111814] whitespace-nowrap shrink-0"
+        >
+          KaucjaBox
+        </button>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <PWAInstallButton compact />
+          {activeTab !== 'scanner' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('scanner')}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0D6E4F] text-white text-xs font-semibold hover:bg-[#09573E] transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>Skanuj</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-24 lg:py-8">
+        {/* TAB 1: KUPONY (Main Voucher Ledger + Monthly Summary) */}
+        {activeTab === 'vouchers' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left / Main Column: Monthly Summary + Voucher List */}
+            <div className="lg:col-span-8 space-y-5">
+              {/* Monthly Summary Hero Card */}
+              <section className="bg-white border border-[#E2E7E4] rounded-2xl p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#EEF2EF]">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectMonth(shiftMonthKey(selectedMonth, -1))}
+                    aria-label="Poprzedni miesiąc"
+                    className="min-h-[44px] min-w-[44px] -ml-2 flex items-center justify-center rounded-xl text-[#111814] hover:bg-[#F2F5F3] transition-colors"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+
+                  <div className="text-center min-w-0">
+                    <p className="text-xs font-medium text-[#526058]">Podsumowanie miesiąca</p>
+                    <h1 className="font-display text-lg sm:text-xl font-bold text-[#111814] truncate">
+                      {formatMonthLabel(selectedMonth)}
+                    </h1>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelectMonth(shiftMonthKey(selectedMonth, 1))}
+                    aria-label="Następny miesiąc"
+                    className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-[#111814] hover:bg-[#F2F5F3] transition-colors"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="pt-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-medium text-[#526058]">
+                      Łączna suma zwrotów w wybranym miesiącu
+                    </p>
+                    <p className="mt-1 font-display text-4xl sm:text-5xl font-bold tabular-nums tracking-tight text-[#0D6E4F]">
+                      {formatPLN(monthSummary.totalAmount)}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-[#526058] tabular-nums">
+                      <span>
+                        <strong className="font-semibold text-[#111814]">{monthSummary.count}</strong>{' '}
+                        {monthSummary.count === 1
+                          ? 'skan'
+                          : monthSummary.count >= 2 && monthSummary.count <= 4
+                          ? 'skany'
+                          : 'skanów'}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Do odebrania:{' '}
+                        <strong className="font-semibold text-[#111814]">
+                          {formatPLN(monthSummary.activeAmount)}
+                        </strong>
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Zrealizowane:{' '}
+                        <strong className="font-semibold text-[#111814]">
+                          {formatPLN(monthSummary.redeemedAmount)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('scanner')}
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E] active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+                  >
+                    <ScanBarcode className="w-4 h-4 shrink-0" />
+                    <span>Zeskanuj kupon</span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Filter & Search Toolbar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="grid grid-cols-3 gap-1 p-1 bg-[#EAEFED] rounded-xl shrink-0">
+                  {(
+                    [
+                      { id: 'all', label: `Wszystkie (${monthSummary.count})` },
+                      { id: 'active', label: `Aktywne (${monthSummary.activeCount})` },
+                      { id: 'redeemed', label: `Użyte (${monthSummary.redeemedCount})` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap tabular-nums ${
+                        statusFilter === tab.id
+                          ? 'bg-white text-[#111814] shadow-xs'
+                          : 'text-[#526058] hover:text-[#111814]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative flex-1 sm:max-w-xs">
+                  <Search className="w-4 h-4 text-[#6E7C74] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Szukaj sklepu lub kodu..."
+                    className="w-full min-h-[44px] pl-10 pr-9 py-2 rounded-xl border border-[#DCE3DF] bg-white text-sm text-[#111814] placeholder:text-[#8A968F] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Wyczyść wyszukiwanie"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#526058] hover:text-[#111814]"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Active Store Filter Notice */}
+              {storeFilter !== 'all' && (
+                <div className="flex items-center justify-between text-xs text-[#526058] px-1">
+                  <span>
+                    Filtrowanie według sklepu:{' '}
+                    <strong className="font-semibold text-[#111814]">{storeFilter}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStoreFilter('all')}
+                    className="font-medium text-[#0D6E4F] hover:underline py-1"
+                  >
+                    Pokaż wszystkie sklepy
+                  </button>
+                </div>
+              )}
+
+              {/* Saved Vouchers List */}
+              <section className="bg-white border border-[#E2E7E4] rounded-2xl overflow-hidden">
+                {filteredVouchers.length === 0 ? (
+                  <div className="px-6 py-12 text-center space-y-4">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-[#EEF4F1] text-[#0D6E4F] flex items-center justify-center">
+                      <ScanBarcode className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1 max-w-sm mx-auto">
+                      <h2 className="font-display text-base font-semibold text-[#111814]">
+                        {monthVouchers.length === 0
+                          ? `Brak kuponów w miesiącu ${formatMonthLabel(selectedMonth)}`
+                          : 'Brak kuponów spełniających kryteria'}
+                      </h2>
+                      <p className="text-sm text-[#526058]">
+                        {monthVouchers.length === 0
+                          ? 'Zeskanuj kod kreskowy z automatu kaucyjnego, aby zapisać go w portfelu i zliczać miesięczne zwroty.'
+                          : 'Zmień filtr statusu lub wyczyść wyszukiwanie.'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('scanner')}
+                        className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E] transition-colors whitespace-nowrap"
+                      >
+                        <ScanBarcode className="w-4 h-4 shrink-0" />
+                        <span>Otwórz skaner</span>
+                      </button>
+                      {vouchers.length === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            loadSampleVouchers();
+                            showToast('Wczytano przykładowe kupony kaucyjne');
+                          }}
+                          className="min-h-[44px] px-4 py-2 rounded-xl border border-[#D4DCD7] bg-white text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] transition-colors whitespace-nowrap"
+                        >
+                          Wczytaj przykładowe kupony
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-[#EEF2EF]">
+                    {filteredVouchers.map((voucher) => {
+                      const preset = getStorePreset(voucher.store);
+                      const isRedeemed = voucher.status === 'redeemed';
+                      return (
+                        <li key={voucher.id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedVoucherId(voucher.id)}
+                            className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAFBFB] active:bg-[#F2F5F3] transition-colors"
+                          >
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <div
+                                className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 ${
+                                  isRedeemed ? 'opacity-55' : ''
+                                }`}
+                                style={{
+                                  backgroundColor: preset.accentBg,
+                                  color: preset.accentText,
+                                }}
+                              >
+                                {preset.short}
+                              </div>
+
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className={`text-sm sm:text-base font-semibold truncate ${
+                                      isRedeemed ? 'text-[#526058] line-through' : 'text-[#111814]'
+                                    }`}
+                                  >
+                                    {voucher.store}
+                                  </span>
+                                  {isRedeemed && (
+                                    <CheckCircle2
+                                      className="w-4 h-4 text-[#0D6E4F] shrink-0"
+                                      aria-label="Zrealizowany"
+                                    />
+                                  )}
+                                </div>
+
+                                <p className="mt-0.5 font-mono tabular-nums text-xs sm:text-[13px] text-[#3B4840] truncate">
+                                  {formatBarcodeDisplay(voucher.code)}
+                                </p>
+
+                                <p className="mt-0.5 text-xs text-[#6B7A72] tabular-nums truncate">
+                                  {formatDateTimePL(voucher.scannedAt)}
+                                  <span aria-hidden="true"> · </span>
+                                  {isRedeemed ? 'Zrealizowany' : 'Aktywny'}
+                                  {voucher.bottlesCount ? (
+                                    <>
+                                      <span aria-hidden="true"> · </span>
+                                      {voucher.bottlesCount} szt.
+                                    </>
+                                  ) : null}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0 pl-2">
+                              <p
+                                className={`font-mono tabular-nums text-base sm:text-lg font-semibold ${
+                                  isRedeemed ? 'text-[#6B7A72]' : 'text-[#111814]'
+                                }`}
+                              >
+                                {formatPLN(voucher.amount)}
+                              </p>
+                              <p className="text-[11px] text-[#0D6E4F] font-medium mt-0.5">
+                                Pokaż kod
+                              </p>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            </div>
+
+            {/* Right Sidebar Column (Desktop + Below on Mobile): Store Breakdown & Quick Install */}
+            <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+              <div className="bg-white border border-[#E2E7E4] rounded-2xl p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-base font-semibold text-[#111814]">
+                    Sklepy w tym miesiącu
+                  </h2>
+                  {storeFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setStoreFilter('all')}
+                      className="text-xs font-medium text-[#0D6E4F] hover:underline"
+                    >
+                      Resetuj
+                    </button>
+                  )}
+                </div>
+
+                {monthStores.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#526058]">
+                    Po zeskanowaniu kuponów zobaczysz tutaj sumę zwrotów z rozbiciem na poszczególne sklepy.
+                  </p>
+                ) : (
+                  <div className="mt-3 divide-y divide-[#EEF2EF]">
+                    {monthStores.map((item) => {
+                      const active = storeFilter === item.store;
+                      const pct =
+                        monthSummary.totalAmount > 0
+                          ? Math.round((item.amount / monthSummary.totalAmount) * 100)
+                          : 0;
+                      return (
+                        <button
+                          key={item.store}
+                          type="button"
+                          onClick={() => setStoreFilter(active ? 'all' : item.store)}
+                          className={`w-full py-3 text-left transition-colors rounded-lg px-2 -mx-2 ${
+                            active ? 'bg-[#EEF4F1]' : 'hover:bg-[#FAFBFB]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-sm">
+                            <span className="font-medium text-[#111814] truncate">{item.store}</span>
+                            <span className="font-mono tabular-nums font-semibold text-[#111814] shrink-0">
+                              {formatPLN(item.amount)}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex items-center justify-between text-xs text-[#526058] tabular-nums">
+                            <span>
+                              {item.count}{' '}
+                              {item.count === 1 ? 'kupon' : item.count <= 4 ? 'kupony' : 'kuponów'}
+                            </span>
+                            <span>{pct}%</span>
+                          </div>
+                          <div className="mt-1.5 h-1.5 w-full rounded-full bg-[#E8EEEC] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#0D6E4F]"
+                              style={{ width: `${Math.max(pct, 5)}%` }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('stats')}
+                  className="mt-4 w-full min-h-[44px] rounded-xl border border-[#D4DCD7] text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] transition-colors"
+                >
+                  Pełne statystyki miesięczne
+                </button>
+              </div>
+
+              {/* Quick Offline / Install Card */}
+              <div className="bg-white border border-[#E2E7E4] rounded-2xl p-5 space-y-3">
+                <h2 className="font-display text-sm font-semibold text-[#111814]">
+                  Wersja mobilna na Androida
+                </h2>
+                <p className="text-xs text-[#526058] leading-relaxed">
+                  Wszystkie zeskanowane kody zapisują się lokalnie w pamięci urządzenia i są gotowe do pokazania przy kasie nawet bez zasięgu.
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <PWAInstallButton compact />
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('app')}
+                    className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-[#0D6E4F] hover:bg-[#EEF4F1] transition-colors whitespace-nowrap"
+                  >
+                    Instrukcja i eksport
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* TAB 2: SKANER */}
+        {activeTab === 'scanner' && (
+          <div className="max-w-2xl mx-auto space-y-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h1 className="font-display text-2xl font-bold text-[#111814]">
+                  Skanuj kupon z automatu
+                </h1>
+                <p className="text-sm text-[#526058] mt-0.5">
+                  Skieruj aparat na kod kreskowy z butelkomatu lub wybierz zdjęcie kuponu.
+                </p>
+              </div>
+            </div>
+
+            <BarcodeScanner
+              isActive={activeTab === 'scanner' && !isFormOpen}
+              onDetected={handleBarcodeDetected}
+            />
+
+            <div className="bg-white border border-[#E2E7E4] rounded-2xl p-4 text-xs text-[#526058] leading-relaxed">
+              <p className="font-semibold text-[#111814] mb-1">Jak działa rozpoznawanie kwot?</p>
+              <p>
+                Aplikacja odczytuje kody EAN-13, EAN-8, CODE-128 i QR. Dla standardowych kodów kaucyjnych zaczynających się od 20–29 automatycznie wylicza kwotę zwrotu z kodu, a następnie pozwala jednym dotknięciem potwierdzić sklep i zapisać kupon.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: STATYSTYKI */}
+        {activeTab === 'stats' && (
+          <div className="space-y-4">
+            <div>
+              <h1 className="font-display text-2xl font-bold text-[#111814]">
+                Podsumowanie zwrotów
+              </h1>
+              <p className="text-sm text-[#526058] mt-0.5">
+                Miesięczne zestawienie wszystkich zeskanowanych kuponów kaucyjnych.
+              </p>
+            </div>
+
+            <MonthlyStatsView
+              vouchers={vouchers}
+              selectedMonth={selectedMonth}
+              onSelectMonth={handleSelectMonth}
+              onFilterStoreAndOpenVouchers={(store) => {
+                setStoreFilter(store);
+                setActiveTab('vouchers');
+              }}
+            />
+          </div>
+        )}
+
+        {/* TAB 4: APLIKACJA (PWA Install + Backup) */}
+        {activeTab === 'app' && (
+          <div className="space-y-4">
+            <div>
+              <h1 className="font-display text-2xl font-bold text-[#111814]">
+                Aplikacja i kopia danych
+              </h1>
+              <p className="text-sm text-[#526058] mt-0.5">
+                Instalacja na ekranie głównym telefonu oraz eksport zapisanych kuponów.
+              </p>
+            </div>
+
+            <AppSettingsView
+              vouchers={vouchers}
+              onImportJSON={importVouchersFromJSON}
+              onLoadSamples={() => {
+                loadSampleVouchers();
+                showToast('Dodano przykładowe kupony');
+              }}
+              onClearAll={() => {
+                clearAllVouchers();
+                showToast('Wyczyszczono pamięć kuponów');
+              }}
+            />
+          </div>
+        )}
+      </main>
+
+      {/* Mobile Fixed Bottom Navigation Bar (64px + safe area) */}
+      <nav
+        aria-label="Nawigacja dolna"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E7E4] pb-safe"
+      >
+        <div className="grid grid-cols-4 items-center h-16 max-w-lg mx-auto">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex flex-col items-center justify-center min-h-[48px] transition-colors ${
+                  active ? 'text-[#0D6E4F]' : 'text-[#5C6B63]'
+                }`}
+              >
+                <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.4 : 1.9} />
+                <span className="text-[11px] font-medium tracking-tight mt-1 whitespace-nowrap">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Modals & Bottom Sheets */}
+      <VoucherFormSheet
+        isOpen={isFormOpen}
+        initialScan={pendingScan}
+        editingVoucher={editingVoucher}
+        defaultStore={lastStore}
+        duplicateVoucher={duplicateForPending}
+        onClose={() => {
+          setPendingScan(null);
+          setEditingVoucher(null);
+        }}
+        onSave={handleSaveVoucher}
+      />
+
+      <VoucherDetailSheet
+        voucher={selectedVoucher}
+        onClose={() => setSelectedVoucherId(null)}
+        onToggleRedeemed={(id) => {
+          toggleRedeemed(id);
+          showToast('Zmieniono status kuponu');
+        }}
+        onEdit={(v) => {
+          setSelectedVoucherId(null);
+          setPendingScan(null);
+          setEditingVoucher(v);
+        }}
+        onDelete={(id) => {
+          deleteVoucher(id);
+          showToast('Usunięto kupon');
+        }}
+      />
+
+      {/* Non-intrusive Toast Feedback */}
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto sm:max-w-sm z-50 bg-[#111814] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-3"
+        >
+          <span>{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            aria-label="Zamknij komunikat"
+            className="text-white/70 hover:text-white p-1"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      <OfflineIndicator />
+    </div>
+  );
+}

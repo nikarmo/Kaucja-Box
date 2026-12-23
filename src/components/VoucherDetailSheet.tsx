@@ -1,0 +1,213 @@
+import React, { useState } from 'react';
+import { Check, CheckCircle2, Copy, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import type { Voucher } from '../types/voucher';
+import {
+  formatBarcodeDisplay,
+  formatFullDatePL,
+  formatPLN,
+  getStorePreset,
+} from '../utils/voucherParser';
+import { BarcodeCanvas } from './BarcodeCanvas';
+
+interface VoucherDetailSheetProps {
+  voucher: Voucher | null;
+  onClose: () => void;
+  onToggleRedeemed: (id: string) => void;
+  onEdit: (voucher: Voucher) => void;
+  onDelete: (id: string) => void;
+}
+
+export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
+  voucher,
+  onClose,
+  onToggleRedeemed,
+  onEdit,
+  onDelete,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  if (!voucher) return null;
+
+  const preset = getStorePreset(voucher.store);
+  const isRedeemed = voucher.status === 'redeemed';
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(voucher.code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard fallback unavailable
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="voucher-detail-title"
+    >
+      <div className="w-full sm:max-w-md max-h-[92vh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="sm:hidden pt-3 pb-1 flex justify-center">
+          <div className="w-10 h-1.5 rounded-full bg-[#D5DDD8]" />
+        </div>
+
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E7ECE9]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0"
+              style={{ backgroundColor: preset.accentBg, color: preset.accentText }}
+            >
+              {preset.short}
+            </div>
+            <div className="min-w-0">
+              <h2 id="voucher-detail-title" className="text-base font-semibold text-[#111814] truncate">
+                {voucher.store}
+              </h2>
+              <p className="text-xs text-[#526058] truncate">
+                {isRedeemed ? 'Zrealizowany' : 'Do wykorzystania przy kasie'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmDelete(false);
+              onClose();
+            }}
+            aria-label="Zamknij"
+            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-[#526058] hover:bg-[#F2F5F3] transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+          {/* Amount & Scannable Barcode Area */}
+          <div className="text-center">
+            <p className="text-xs font-medium text-[#526058]">Kwota zwrotu</p>
+            <p className="mt-1 font-display text-4xl font-bold tabular-nums text-[#111814]">
+              {formatPLN(voucher.amount)}
+            </p>
+          </div>
+
+          <div
+            className={`border border-[#DCE3DF] rounded-2xl p-4 bg-white ${
+              isRedeemed ? 'opacity-65' : ''
+            }`}
+          >
+            <BarcodeCanvas code={voucher.code} height={92} width={2.1} displayValue={true} />
+            <p className="mt-2 text-center text-xs text-[#526058]">
+              Pokaż kod kasjerowi lub zeskanuj w kasie samoobsługowej
+            </p>
+          </div>
+
+          {/* Clean unboxed details list */}
+          <dl className="divide-y divide-[#EEF2EF] text-sm">
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="text-[#526058]">Numer kodu</dt>
+              <dd className="flex items-center gap-2 min-w-0">
+                <span className="font-mono tabular-nums text-[#111814] font-medium truncate">
+                  {formatBarcodeDisplay(voucher.code)}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  aria-label="Kopiuj kod"
+                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#526058] hover:text-[#0D6E4F] hover:bg-[#EEF4F1] transition-colors shrink-0"
+                >
+                  {copied ? <Check className="w-4 h-4 text-[#0D6E4F]" /> : <Copy className="w-4 h-4" />}
+                </button>
+              </dd>
+            </div>
+
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="text-[#526058]">Data skanu</dt>
+              <dd className="text-[#111814] tabular-nums">{formatFullDatePL(voucher.scannedAt)}</dd>
+            </div>
+
+            {voucher.bottlesCount !== undefined && (
+              <div className="py-2.5 flex items-center justify-between gap-4">
+                <dt className="text-[#526058]">Liczba opakowań</dt>
+                <dd className="text-[#111814] font-mono tabular-nums">{voucher.bottlesCount} szt.</dd>
+              </div>
+            )}
+
+            {voucher.note && (
+              <div className="py-2.5 flex items-start justify-between gap-4">
+                <dt className="text-[#526058] shrink-0">Notatka</dt>
+                <dd className="text-[#111814] text-right">{voucher.note}</dd>
+              </div>
+            )}
+          </dl>
+
+          {/* Primary Actions */}
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => onToggleRedeemed(voucher.id)}
+              className={`w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap ${
+                isRedeemed
+                  ? 'bg-[#EEF4F1] text-[#0D6E4F] hover:bg-[#E1ECE7]'
+                  : 'bg-[#0D6E4F] text-white hover:bg-[#09573E]'
+              }`}
+            >
+              {isRedeemed ? (
+                <>
+                  <RotateCcw className="w-4 h-4 shrink-0" />
+                  <span>Przywróć jako aktywny</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Oznacz jako zrealizowany</span>
+                </>
+              )}
+            </button>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDelete(false);
+                  onEdit(voucher);
+                }}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-[#D4DCD7] text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] transition-colors whitespace-nowrap"
+              >
+                <Pencil className="w-4 h-4 text-[#526058] shrink-0" />
+                <span>Edytuj</span>
+              </button>
+
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-[#FECACA] text-sm font-medium text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors whitespace-nowrap"
+                >
+                  <Trash2 className="w-4 h-4 shrink-0" />
+                  <span>Usuń</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDelete(voucher.id);
+                    setConfirmDelete(false);
+                    onClose();
+                  }}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#DC2626] text-sm font-semibold text-white hover:bg-[#B91C1C] transition-colors whitespace-nowrap"
+                >
+                  <span>Potwierdź usunięcie</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,253 @@
+import type { ParsedBarcodeResult, StorePreset, Voucher } from '../types/voucher';
+
+export const STORE_PRESETS: StorePreset[] = [
+  { name: 'Biedronka', short: 'BI', accentBg: '#FEF3C7', accentText: '#92400E' },
+  { name: 'Lidl', short: 'LI', accentBg: '#DBEAFE', accentText: '#1E40AF' },
+  { name: 'Kaufland', short: 'KA', accentBg: '#FEE2E2', accentText: '#991B1B' },
+  { name: 'Żabka', short: 'ŻA', accentBg: '#DCFCE7', accentText: '#166534' },
+  { name: 'Netto', short: 'NE', accentBg: '#FEF9C3', accentText: '#854D0E' },
+  { name: 'Auchan', short: 'AU', accentBg: '#FFE4E6', accentText: '#9F1239' },
+  { name: 'Carrefour', short: 'CA', accentBg: '#E0E7FF', accentText: '#3730A3' },
+  { name: 'Dino', short: 'DI', accentBg: '#ECFCCB', accentText: '#3F6212' },
+  { name: 'Stokrotka', short: 'ST', accentBg: '#F3E8FF', accentText: '#6B21A8' },
+  { name: 'Polomarket', short: 'PM', accentBg: '#FFEDD5', accentText: '#9A3412' },
+  { name: 'Inny sklep', short: 'SK', accentBg: '#E5E7EB', accentText: '#374151' },
+];
+
+export function getStorePreset(storeName: string): StorePreset {
+  const normalized = storeName.trim().toLowerCase();
+  const match = STORE_PRESETS.find((s) => s.name.toLowerCase() === normalized);
+  if (match) return match;
+  const initials = storeName
+    .trim()
+    .split(/\s+/)
+    .map((w) => w[0] || '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  return {
+    name: storeName || 'Inny sklep',
+    short: initials || 'SK',
+    accentBg: '#E5ECE9',
+    accentText: '#1F3A2E',
+  };
+}
+
+/**
+ * Attempts to recognize store name and refund amount from typical Polish / EU
+ * reverse vending machine (RVM / automat kaucyjny) barcodes:
+ * - EAN-13 in-store deposit vouchers starting with 20..29 (e.g., 29xxxxYYYYYc where YYYYY = grosze)
+ * - Structured Code-128 / QR voucher strings containing store keywords or explicit PLN/grosze values.
+ */
+export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): ParsedBarcodeResult {
+  const code = rawCode.trim();
+  const result: ParsedBarcodeResult = { code, format };
+
+  const upper = code.toUpperCase();
+
+  // 1. Check explicit store tags in alphanumeric codes / QR vouchers
+  const storeMatchers: Array<[RegExp, string]> = [
+    [/BIEDR|JMP|BDR/, 'Biedronka'],
+    [/LIDL/, 'Lidl'],
+    [/KAUF/, 'Kaufland'],
+    [/ZABK|ŻABK/, 'Żabka'],
+    [/NETTO/, 'Netto'],
+    [/AUCHAN/, 'Auchan'],
+    [/CARR/, 'Carrefour'],
+    [/DINO/, 'Dino'],
+    [/STOKR/, 'Stokrotka'],
+    [/POLO/, 'Polomarket'],
+  ];
+
+  for (const [pattern, name] of storeMatchers) {
+    if (pattern.test(upper)) {
+      result.detectedStore = name;
+      break;
+    }
+  }
+
+  // 2. Check explicit PLN amount in structured QR / Code128 strings (e.g., "PLN:6.50", "KWOTA=4,50", "6.50ZL")
+  const explicitAmountMatch = code.match(/(?:PLN|ZL|ZŁ|AMT|KWOTA)[:=\s]*([0-9]+(?:[.,][0-9]{1,2})?)/i)
+    || code.match(/([0-9]+[.,][0-9]{2})\s*(?:PLN|ZL|ZŁ)/i);
+
+  if (explicitAmountMatch) {
+    const parsed = Number.parseFloat(explicitAmountMatch[1].replace(',', '.'));
+    if (Number.isFinite(parsed) && parsed > 0 && parsed <= 500) {
+      result.detectedAmount = Math.round(parsed * 100) / 100;
+      result.detectedHint = 'Kwota odczytana z kodu kuponu';
+      return result;
+    }
+  }
+
+  // 3. Standard European/Polish RVM EAN-13 voucher format (prefixes 20..29)
+  // Typical Tomra / Envipco / RVM Systems layout: PP SSSS AAAAA C
+  // Digits 7..11 (index 7..12) encode value in grosze (1/100 PLN), e.g., 00450 => 4.50 zł
+  if (/^2[0-9]\d{11}$/.test(code)) {
+    const grosze5 = Number.parseInt(code.slice(7, 12), 10);
+    const grosze4 = Number.parseInt(code.slice(8, 12), 10);
+
+    // Prefer 5-digit grosze if realistic deposit refund (0.50 zł .. 200.00 zł and multiple of 10 gr)
+    if (grosze5 >= 50 && grosze5 <= 20000 && grosze5 % 10 === 0) {
+      result.detectedAmount = grosze5 / 100;
+      result.detectedHint = 'Kwota odczytana z kodu EAN-13 automatu';
+    } else if (grosze4 >= 50 && grosze4 <= 9950 && grosze4 % 10 === 0) {
+      result.detectedAmount = grosze4 / 100;
+      result.detectedHint = 'Kwota oszacowana z kodu EAN-13';
+    }
+
+    // Common demo/network prefixes for Polish retail RVM pilots
+    const prefix4 = code.slice(0, 4);
+    if (!result.detectedStore) {
+      if (prefix4 === '2910') result.detectedStore = 'Lidl';
+      else if (prefix4 === '2920') result.detectedStore = 'Biedronka';
+      else if (prefix4 === '2930') result.detectedStore = 'Kaufland';
+      else if (prefix4 === '2940') result.detectedStore = 'Netto';
+      else if (prefix4 === '2950') result.detectedStore = 'Żabka';
+    }
+  }
+
+  return result;
+}
+
+export function computeEan13CheckDigit(first12: string): string {
+  const digits = first12.replace(/\D/g, '').slice(0, 12).padEnd(12, '0');
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    sum += Number(digits[i]) * (i % 2 === 0 ? 1 : 3);
+  }
+  return String((10 - (sum % 10)) % 10);
+}
+
+export function generateSampleRvmBarcode(): ParsedBarcodeResult {
+  const templates = [
+    { prefix: '2910', store: 'Lidl', grosze: 650 },
+    { prefix: '2920', store: 'Biedronka', grosze: 450 },
+    { prefix: '2930', store: 'Kaufland', grosze: 800 },
+    { prefix: '2940', store: 'Netto', grosze: 350 },
+    { prefix: '2950', store: 'Żabka', grosze: 250 },
+  ];
+  const pick = templates[Math.floor(Math.random() * templates.length)];
+  const seq = String(Math.floor(100 + Math.random() * 899));
+  const amountDigits = String(pick.grosze).padStart(5, '0');
+  const base12 = `${pick.prefix}${seq}${amountDigits}`;
+  const fullCode = `${base12}${computeEan13CheckDigit(base12)}`;
+  return parseDepositBarcode(fullCode, 'EAN_13');
+}
+
+export function formatPLN(amount: number): string {
+  return new Intl.NumberFormat('pl-PL', {
+    style: 'currency',
+    currency: 'PLN',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+export function getMonthKey(isoDate: string): string {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function getCurrentMonthKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function shiftMonthKey(monthKey: string, delta: number): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+const POLISH_MONTHS = [
+  'Styczeń',
+  'Luty',
+  'Marzec',
+  'Kwiecień',
+  'Maj',
+  'Czerwiec',
+  'Lipiec',
+  'Sierpień',
+  'Wrzesień',
+  'Październik',
+  'Listopad',
+  'Grudzień',
+];
+
+const POLISH_MONTHS_SHORT = [
+  'Sty',
+  'Lut',
+  'Mar',
+  'Kwi',
+  'Maj',
+  'Cze',
+  'Lip',
+  'Sie',
+  'Wrz',
+  'Paź',
+  'Lis',
+  'Gru',
+];
+
+export function formatMonthLabel(monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  const name = POLISH_MONTHS[(m || 1) - 1] || '';
+  return `${name} ${y}`;
+}
+
+export function formatMonthShort(monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  const name = POLISH_MONTHS_SHORT[(m || 1) - 1] || '';
+  return `${name} ${String(y).slice(2)}`;
+}
+
+export function formatDateTimePL(isoDate: string): string {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
+}
+
+export function formatFullDatePL(isoDate: string): string {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
+}
+
+export function formatBarcodeDisplay(code: string): string {
+  if (/^\d{13}$/.test(code)) {
+    return `${code.slice(0, 1)} ${code.slice(1, 7)} ${code.slice(7)}`;
+  }
+  return code;
+}
+
+export function exportVouchersToCSV(vouchers: Voucher[]): string {
+  const header = ['Data skanu', 'Sklep', 'Kod kreskowy', 'Format', 'Kwota zwrotu (PLN)', 'Opakowania', 'Status', 'Notatka'];
+  const rows = vouchers.map((v) => [
+    new Date(v.scannedAt).toLocaleString('pl-PL'),
+    v.store,
+    `="${v.code.replace(/"/g, '""')}"`,
+    v.format,
+    v.amount.toFixed(2).replace('.', ','),
+    v.bottlesCount ?? '',
+    v.status === 'redeemed' ? 'Zrealizowany' : 'Aktywny',
+    (v.note || '').replace(/"/g, '""'),
+  ]);
+  return [header, ...rows]
+    .map((cols) => cols.map((c) => `"${String(c)}"`).join(';'))
+    .join('\r\n');
+}

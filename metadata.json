@@ -1,0 +1,6 @@
+{
+  "name": "KaucjaBox — Skaner kuponów kaucyjnych",
+  "description": "Skanuj i zapisuj kody kreskowe z automatów kaucyjnych, kontroluj kwoty zwrotów oraz miesięczne podsumowania.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

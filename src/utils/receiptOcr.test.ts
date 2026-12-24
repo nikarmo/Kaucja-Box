@@ -43,6 +43,31 @@ describe('parseReceiptOcrText', () => {
     expect(parse('Netto', `Ważny do ${d}`).expiryDate).toBeUndefined();
   });
 
+  it('recognises Aldi when the company form is glued to the name', () => {
+    expect(
+      parse(
+        'ALDISp.z 0.0.',
+        'NIP: 107OOO2973',
+        'Nr bonu0324',
+        '1x Opakowania jednorazowe 0,50 2+',
+        'Kupon jest wazny 30 dni od _daty wydania.'
+      )
+    ).toEqual({ store: 'Aldi', bottlesCount: 1, amount: 0.5 });
+    expect(parse('A1DI', 'NIP: 1070002973').store).toBe('Aldi');
+  });
+
+  it.each([
+    ['LIDLSp. z o.o.', 'Lidl'],
+    ['NETTOSp. z o.o.', 'Netto'],
+    ['DINOPolska S.A.', 'Dino'],
+  ])('recognises a glued name: %s', (line, store) => {
+    expect(parse(line).store).toBe(store);
+  });
+
+  it('does not find a short store name inside another word', () => {
+    expect(parse('Geraldine', 'dinozaur', 'nettowy').store).toBeUndefined();
+  });
+
   it('returns nothing for unreadable text', () => {
     expect(parse('~~ ;; ||')).toEqual({});
     expect(parse('')).toEqual({});

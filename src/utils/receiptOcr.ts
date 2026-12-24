@@ -9,8 +9,9 @@ export interface ReceiptOcrResult {
   rawText: string;
 }
 
+// OCR often glues the company form to a short name ("ALDISp.z o.o."), hence (?:\b|sp)
 const STORE_OCR_PATTERNS: Array<{ name: string; patterns: RegExp[] }> = [
-  { name: 'Lidl', patterns: [/\blidl\b/i, /lidl\.pl/i, /7811897358/, /jankowice/i] },
+  { name: 'Lidl', patterns: [/\blidl(?:\b|sp)/i, /lidl\.pl/i, /7811897358/, /jankowice/i] },
   {
     name: 'Biedronka',
     patterns: [
@@ -25,13 +26,13 @@ const STORE_OCR_PATTERNS: Array<{ name: string; patterns: RegExp[] }> = [
   },
   { name: 'Kaufland', patterns: [/kaufland/i, /8992367273/] },
   { name: 'Żabka', patterns: [/[zż]abk/i, /5223071241/] },
-  { name: 'Netto', patterns: [/\bnetto\b/i, /8510005425/] },
+  { name: 'Netto', patterns: [/\bnetto(?:\b|sp)/i, /8510005425/] },
   { name: 'Auchan', patterns: [/auchan/i, /5260309174/] },
   { name: 'Carrefour', patterns: [/carrefour/i, /9370008168/] },
-  { name: 'Dino', patterns: [/\bdino\b/i, /marketdino/i, /6211766191/] },
+  { name: 'Dino', patterns: [/\bdino(?:\b|sp|polska)/i, /marketdino/i, /6211766191/] },
   { name: 'Stokrotka', patterns: [/stokrotk/i, /7122215623/] },
   { name: 'Polomarket', patterns: [/polomarket/i, /5562755674/] },
-  { name: 'Aldi', patterns: [/\baldi\b/i, /aldi\.pl/i] },
+  { name: 'Aldi', patterns: [/\baldi(?:\b|sp)/i, /aldi\.pl/i, /1070002973/, /nied[zź]wiedziniec/i] },
   { name: 'Lewiatan', patterns: [/lewiatan/i] },
   { name: 'Intermarché', patterns: [/intermarch/i] },
   { name: 'E.Leclerc', patterns: [/leclerc/i] },
@@ -334,6 +335,10 @@ function findReceiptPaperCrop(
   return { x: rx0, y: ry0, w: rw, h: rh };
 }
 
+function countKeyFields(result: ReceiptOcrResult): number {
+  return Number(result.store !== undefined) + Number(result.amount !== undefined);
+}
+
 /**
  * Prepares a deskewed, auto-cropped, contrast-enhanced grayscale image (~960px) and runs
  * client-side Tesseract OCR to extract store name, refund amount, and bottle count.
@@ -417,10 +422,11 @@ export async function extractReceiptDataFromBlob(
     let parsed = parseReceiptOcrText(firstPass.data.text || '');
 
     // The estimated tilt can be wrong for a straight photo, so retry without rotation
-    if (rotationDeg === undefined && angle !== 0 && !parsed.store && parsed.amount === undefined) {
+    // and keep whichever pass found more
+    if (rotationDeg === undefined && angle !== 0 && countKeyFields(parsed) < 2) {
       const straightPass = await worker.recognize(renderOcrCanvas(0, false, 1));
       const straight = parseReceiptOcrText(straightPass.data.text || '');
-      if (straight.store || straight.amount !== undefined) {
+      if (countKeyFields(straight) > countKeyFields(parsed)) {
         parsed = straight;
         angle = 0;
       }

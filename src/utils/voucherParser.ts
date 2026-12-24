@@ -212,6 +212,7 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
     [/DINO/, 'Dino'],
     [/STOKR/, 'Stokrotka'],
     [/POLO/, 'Polomarket'],
+    [/\bALDI\b/, 'Aldi'],
   ];
 
   for (const [pattern, name] of storeMatchers) {

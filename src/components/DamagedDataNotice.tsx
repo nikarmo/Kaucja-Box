@@ -30,7 +30,7 @@ export const DamagedDataNotice: React.FC<DamagedDataNoticeProps> = ({ data, onDi
   return (
     <section
       role="alert"
-      className="flex items-start gap-3 p-4 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E]"
+      className="flex items-start gap-3 p-4 rounded-2xl bg-warn-soft border border-warn-line text-warn"
     >
       <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
       <div className="text-sm space-y-2">
@@ -40,12 +40,12 @@ export const DamagedDataNotice: React.FC<DamagedDataNoticeProps> = ({ data, onDi
             ? 'Sprawdź, czy plik jest zapisany. Dopiero wtedy usuń uszkodzone dane z aplikacji.'
             : 'Dane nie zostały skasowane. Zapisz je do pliku, żeby dało się odzyskać z nich numery kuponów.'}
         </p>
-        {error && <p className="text-xs font-medium text-[#991B1B]">{error}</p>}
+        {error && <p className="text-xs font-medium text-danger">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => void handleExport()}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#FDE68A] bg-white text-xs font-semibold"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-warn-line bg-surface text-xs font-semibold"
           >
             Zapisz do pliku
           </button>
@@ -53,7 +53,7 @@ export const DamagedDataNotice: React.FC<DamagedDataNoticeProps> = ({ data, onDi
             <button
               type="button"
               onClick={onDiscard}
-              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[#991B1B]"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-danger"
             >
               Usuń uszkodzone dane
             </button>

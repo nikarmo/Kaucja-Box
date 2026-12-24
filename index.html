@@ -3,6 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // Sets the theme before the first paint, so the dark one does not flash white
+      (function () {
+        var setting = null;
+        try {
+          setting = localStorage.getItem('kauciabox_theme_v1');
+        } catch (e) {}
+        var dark =
+          setting === 'dark' ||
+          (setting !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
     <title>KaucjaBox — Skaner kuponów kaucyjnych</title>
     <meta name="description" content="Skanuj i zapisuj kody kreskowe z automatów kaucyjnych, kontroluj kwoty zwrotów oraz miesięczne podsumowania." />
     <meta property="og:title" content="KaucjaBox — Skaner kuponów kaucyjnych" />
@@ -23,7 +36,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F6F8F7] text-[#111814] antialiased selection:bg-[#0D6E4F]/15 selection:text-[#0D6E4F]">
+  <body class="bg-page text-ink antialiased selection:bg-brand/15 selection:text-brand-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

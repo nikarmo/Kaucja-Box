@@ -11,16 +11,17 @@ interface TillViewProps {
   onRedeem: () => void;
 }
 
-/** Full-screen code for the till; the screen stays on while it is open. */
+/** Full-screen code for the till; always white for the scanner, and the screen stays on. */
 export const TillView: React.FC<TillViewProps> = ({ voucher, onClose, onRedeem }) => {
   useKeepAwake();
 
   return (
     <div
       role="dialog"
+      data-theme="light"
       aria-modal="true"
       aria-label={`Kod do kasy: ${voucher.store}`}
-      className="fixed inset-0 z-50 bg-white text-[#111814] flex flex-col"
+      className="fixed inset-0 z-50 bg-surface text-ink flex flex-col"
       style={{
         paddingTop: 'var(--inset-top)',
         paddingBottom: 'max(1rem, var(--inset-bottom))',
@@ -35,7 +36,7 @@ export const TillView: React.FC<TillViewProps> = ({ voucher, onClose, onRedeem }
           type="button"
           onClick={onClose}
           aria-label="Zamknij kod"
-          className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#526058] hover:bg-[#F2F5F3]"
+          className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-muted hover:bg-surface-hover"
         >
           <X className="w-6 h-6" />
         </button>
@@ -57,7 +58,7 @@ export const TillView: React.FC<TillViewProps> = ({ voucher, onClose, onRedeem }
           <button
             type="button"
             onClick={onRedeem}
-            className="w-full sm:max-w-md mx-auto flex items-center justify-center gap-2 min-h-[52px] rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E]"
+            className="w-full sm:max-w-md mx-auto flex items-center justify-center gap-2 min-h-[52px] rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>Oznacz jako zrealizowany</span>

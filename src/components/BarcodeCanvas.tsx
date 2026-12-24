@@ -69,6 +69,7 @@ export const BarcodeCanvas: React.FC<BarcodeCanvasProps> = ({
   return (
     <div
       ref={boxRef}
+      data-theme="light"
       className={`w-full flex items-center justify-center bg-white rounded-xl overflow-hidden ${className}`}
     >
       {qr ? (
@@ -86,7 +87,7 @@ export const BarcodeCanvas: React.FC<BarcodeCanvasProps> = ({
       ) : linear ? (
         <svg ref={svgRef} className="max-w-full h-auto" aria-label={`Kod kreskowy ${code}`} />
       ) : (
-        <p className="p-4 text-center text-xs text-[#991B1B]">
+        <p className="p-4 text-center text-xs text-danger">
           Nie można narysować tego kodu — pokaż oryginalny wydruk.
         </p>
       )}

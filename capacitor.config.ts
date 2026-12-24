@@ -11,9 +11,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SystemBars: {
-      // Aplikacja ma zawsze jasne tło, więc ikony systemowe muszą być ciemne
-      // także przy włączonym trybie ciemnym telefonu.
-      style: 'LIGHT',
+      // Kolor ikon systemowych ustawia aplikacja razem z motywem (useTheme).
       initialViewportFitValueHint: 'cover',
     },
   },

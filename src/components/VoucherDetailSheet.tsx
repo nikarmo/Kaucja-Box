@@ -53,13 +53,13 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
       aria-modal="true"
       aria-labelledby="voucher-detail-title"
     >
-      <div className="w-full sm:max-w-md sheet-safe bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full sm:max-w-md sheet-safe bg-surface rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         <div className="sm:hidden pt-3 pb-1 flex justify-center">
-          <div className="w-10 h-1.5 rounded-full bg-[#D5DDD8]" />
+          <div className="w-10 h-1.5 rounded-full bg-handle" />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E7ECE9]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-line">
           <div className="flex items-center gap-3 min-w-0">
             <div
               className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0"
@@ -68,10 +68,10 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
               {preset.short}
             </div>
             <div className="min-w-0">
-              <h2 id="voucher-detail-title" className="text-base font-semibold text-[#111814] truncate">
+              <h2 id="voucher-detail-title" className="text-base font-semibold text-ink truncate">
                 {voucher.store}
               </h2>
-              <p className="text-xs text-[#526058] truncate">
+              <p className="text-xs text-muted truncate">
                 {isRedeemed ? 'Zrealizowany' : 'Do wykorzystania przy kasie'}
               </p>
             </div>
@@ -84,7 +84,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
               onClose();
             }}
             aria-label="Zamknij"
-            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-[#526058] hover:bg-[#F2F5F3] transition-colors"
+            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-muted hover:bg-surface-hover transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -96,8 +96,8 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
             <div
               className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium ${
                 expiry.state === 'expired'
-                  ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
-                  : 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
+                  ? 'bg-danger-soft border-danger-line text-danger'
+                  : 'bg-warn-soft border-warn-line text-warn'
               }`}
             >
               {expiry.state === 'expired' ? (
@@ -115,14 +115,14 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
 
           {/* Amount & Scannable Barcode Area */}
           <div className="text-center">
-            <p className="text-xs font-medium text-[#526058]">Kwota zwrotu</p>
-            <p className="mt-1 font-display text-4xl font-bold tabular-nums text-[#111814]">
+            <p className="text-xs font-medium text-muted">Kwota zwrotu</p>
+            <p className="mt-1 font-display text-4xl font-bold tabular-nums text-ink">
               {formatPLN(voucher.amount)}
             </p>
           </div>
 
           <div
-            className={`border border-[#DCE3DF] rounded-2xl p-3 bg-white ${
+            className={`border border-line-strong rounded-2xl p-3 bg-surface ${
               isRedeemed ? 'opacity-65' : ''
             }`}
           >
@@ -131,7 +131,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
               <button
                 type="button"
                 onClick={onShowAtTill}
-                className="mt-3 w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#EEF4F1] text-sm font-semibold text-[#0D6E4F] hover:bg-[#E1ECE7] transition-colors"
+                className="mt-3 w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-brand-soft text-sm font-semibold text-brand-ink hover:bg-brand-soft-hover transition-colors"
               >
                 <Maximize2 className="w-4 h-4 shrink-0" />
                 <span>Pokaż przy kasie</span>
@@ -140,38 +140,38 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
           </div>
 
           {/* Clean unboxed details list */}
-          <dl className="divide-y divide-[#EEF2EF] text-sm">
+          <dl className="divide-y divide-line-soft text-sm">
             <div className="py-2.5 flex items-center justify-between gap-4">
-              <dt className="text-[#526058]">Numer kodu</dt>
+              <dt className="text-muted">Numer kodu</dt>
               <dd className="flex items-center gap-2 min-w-0">
-                <span className="font-mono tabular-nums text-[#111814] font-medium truncate">
+                <span className="font-mono tabular-nums text-ink font-medium truncate">
                   {formatBarcodeDisplay(voucher.code)}
                 </span>
                 <button
                   type="button"
                   onClick={handleCopy}
                   aria-label="Kopiuj kod"
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#526058] hover:text-[#0D6E4F] hover:bg-[#EEF4F1] transition-colors shrink-0"
+                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-muted hover:text-brand-ink hover:bg-brand-soft transition-colors shrink-0"
                 >
-                  {copied ? <Check className="w-4 h-4 text-[#0D6E4F]" /> : <Copy className="w-4 h-4" />}
+                  {copied ? <Check className="w-4 h-4 text-brand-ink" /> : <Copy className="w-4 h-4" />}
                 </button>
               </dd>
             </div>
 
             <div className="py-2.5 flex items-center justify-between gap-4">
-              <dt className="text-[#526058]">Data skanu</dt>
-              <dd className="text-[#111814] tabular-nums">{formatFullDatePL(voucher.scannedAt)}</dd>
+              <dt className="text-muted">Data skanu</dt>
+              <dd className="text-ink tabular-nums">{formatFullDatePL(voucher.scannedAt)}</dd>
             </div>
 
             <div className="py-2.5 flex items-center justify-between gap-4">
-              <dt className="text-[#526058]">Ważny do</dt>
+              <dt className="text-muted">Ważny do</dt>
               <dd
                 className={`tabular-nums text-right font-medium ${
                   !isRedeemed && expiry.state === 'expired'
-                    ? 'text-[#B91C1C]'
+                    ? 'text-danger-strong'
                     : !isRedeemed && expiry.state === 'soon'
-                    ? 'text-[#B45309]'
-                    : 'text-[#111814]'
+                    ? 'text-warn-strong'
+                    : 'text-ink'
                 }`}
               >
                 {expiry.detailStatus}
@@ -180,15 +180,15 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
 
             {voucher.bottlesCount !== undefined && (
               <div className="py-2.5 flex items-center justify-between gap-4">
-                <dt className="text-[#526058]">Liczba opakowań</dt>
-                <dd className="text-[#111814] font-mono tabular-nums">{voucher.bottlesCount} szt.</dd>
+                <dt className="text-muted">Liczba opakowań</dt>
+                <dd className="text-ink font-mono tabular-nums">{voucher.bottlesCount} szt.</dd>
               </div>
             )}
 
             {voucher.note && (
               <div className="py-2.5 flex items-start justify-between gap-4">
-                <dt className="text-[#526058] shrink-0">Notatka</dt>
-                <dd className="text-[#111814] text-right">{voucher.note}</dd>
+                <dt className="text-muted shrink-0">Notatka</dt>
+                <dd className="text-ink text-right">{voucher.note}</dd>
               </div>
             )}
           </dl>
@@ -200,8 +200,8 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
               onClick={() => onToggleRedeemed(voucher.id)}
               className={`w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap ${
                 isRedeemed
-                  ? 'bg-[#EEF4F1] text-[#0D6E4F] hover:bg-[#E1ECE7]'
-                  : 'bg-[#0D6E4F] text-white hover:bg-[#09573E]'
+                  ? 'bg-brand-soft text-brand-ink hover:bg-brand-soft-hover'
+                  : 'bg-brand text-white hover:bg-brand-hover'
               }`}
             >
               {isRedeemed ? (
@@ -224,9 +224,9 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
                   setConfirmDelete(false);
                   onEdit(voucher);
                 }}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-[#D4DCD7] text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
               >
-                <Pencil className="w-4 h-4 text-[#526058] shrink-0" />
+                <Pencil className="w-4 h-4 text-muted shrink-0" />
                 <span>Edytuj</span>
               </button>
 
@@ -234,7 +234,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-[#FECACA] text-sm font-medium text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-danger-line text-sm font-medium text-danger-strong hover:bg-danger-soft transition-colors whitespace-nowrap"
                 >
                   <Trash2 className="w-4 h-4 shrink-0" />
                   <span>Usuń</span>

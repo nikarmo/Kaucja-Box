@@ -286,22 +286,22 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
         className="hidden"
       />
 
-      <div className="w-full sm:max-w-lg sheet-safe bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full sm:max-w-lg sheet-safe bg-surface rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Grab handle on mobile */}
         <div className="sm:hidden pt-3 pb-1 flex justify-center">
-          <div className="w-10 h-1.5 rounded-full bg-[#D5DDD8]" />
+          <div className="w-10 h-1.5 rounded-full bg-handle" />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E7ECE9]">
-          <h2 id="voucher-form-title" className="text-lg font-semibold text-[#111814]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-line">
+          <h2 id="voucher-form-title" className="text-lg font-semibold text-ink">
             {editingVoucher ? 'Edytuj kupon kaucyjny' : 'Zapisz zeskanowany kupon'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Zamknij"
-            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-[#526058] hover:bg-[#F2F5F3] transition-colors"
+            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-muted hover:bg-surface-hover transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -310,21 +310,21 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
         {/* Scrollable body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
           {/* Live Barcode preview + Editable code input */}
-          <div className="border border-[#E2E7E4] rounded-2xl p-3 bg-[#FAFBFB] space-y-2.5">
+          <div className="border border-line rounded-2xl p-3 bg-surface-alt space-y-2.5">
             {code.trim() ? (
               <BarcodeCanvas code={code} format={format} height={58} qrSize={140} displayValue={false} />
             ) : (
-              <div className="h-[68px] flex items-center justify-center text-xs text-[#6B7A72] bg-white rounded-xl">
+              <div className="h-[68px] flex items-center justify-center text-xs text-faint bg-surface rounded-xl">
                 Wpisz kod kreskowy poniżej
               </div>
             )}
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
-                <label htmlFor="voucher-code-input" className="text-xs font-medium text-[#526058]">
+                <label htmlFor="voucher-code-input" className="text-xs font-medium text-muted">
                   Kod kreskowy (możesz poprawić ręcznie)
                 </label>
-                <span className="text-[11px] text-[#6B7A72]">{format.replace('_', '-')}</span>
+                <span className="text-[11px] text-faint">{format.replace('_', '-')}</span>
               </div>
               <input
                 id="voucher-code-input"
@@ -335,13 +335,13 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="np. 201000002000501125216299"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] bg-white font-mono tabular-nums text-sm font-medium text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F] focus:border-[#0D6E4F]"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-line-strong bg-surface font-mono tabular-nums text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink focus:border-brand-ink"
               />
               {hasAimPrefix && (
                 <button
                   type="button"
                   onClick={() => setCode(sanitizedCandidate)}
-                  className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-[#0D6E4F] hover:underline"
+                  className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-brand-ink hover:underline"
                 >
                   <Wand2 className="w-3.5 h-3.5" />
                   <span>Usuń prefiks skanera ({sanitizedCandidate})</span>
@@ -351,9 +351,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           </div>
 
           {/* OCR Status & Photo Auto-Fill Trigger */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F4F7F5] border border-[#E2E7E4] rounded-xl px-3.5 py-2.5">
-            <div className="flex items-center gap-2 min-w-0 text-xs text-[#3B4840]">
-              {ocrBusy && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0D6E4F] shrink-0" />}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-hover border border-line rounded-xl px-3.5 py-2.5">
+            <div className="flex items-center gap-2 min-w-0 text-xs text-ink-soft">
+              {ocrBusy && <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-ink shrink-0" />}
               <span className="truncate">
                 {ocrStatus ||
                   initialScan?.detectedHint ||
@@ -364,7 +364,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
               type="button"
               disabled={ocrBusy}
               onClick={() => ocrFileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-[#D4DCD7] text-xs font-medium text-[#0D6E4F] hover:bg-[#EEF4F1] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-medium text-brand-ink hover:bg-brand-soft disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
             >
               <ImageUp className="w-3.5 h-3.5 shrink-0" />
               <span>{ocrBusy ? 'Odczytuję...' : 'Odczytaj ze zdjęcia'}</span>
@@ -373,7 +373,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
           {/* Duplicate warning */}
           {duplicateVoucher && !editingVoucher && (
-            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E]">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-warn-soft border border-warn-line text-warn">
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
               <div className="text-xs leading-relaxed">
                 <p className="font-semibold">Ten kod został już wcześniej zapisany</p>
@@ -387,7 +387,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
           {/* Amount input + Polish deposit quick buttons */}
           <div>
-            <label htmlFor="voucher-amount" className="block text-sm font-medium text-[#111814] mb-1.5">
+            <label htmlFor="voucher-amount" className="block text-sm font-medium text-ink mb-1.5">
               Kwota zwrotu (PLN)
             </label>
             <div className="relative">
@@ -401,9 +401,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                   setAmountInput(e.target.value);
                 }}
                 placeholder="0,00"
-                className="w-full min-h-[52px] pl-4 pr-14 py-2.5 rounded-xl border border-[#D4DCD7] bg-white font-mono tabular-nums text-2xl font-semibold text-[#111814] placeholder:text-[#9CA8A1] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F] focus:border-[#0D6E4F]"
+                className="w-full min-h-[52px] pl-4 pr-14 py-2.5 rounded-xl border border-line-strong bg-surface font-mono tabular-nums text-2xl font-semibold text-ink placeholder:text-placeholder focus:outline-none focus:ring-2 focus:ring-brand-ink focus:border-brand-ink"
               />
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-base font-semibold text-[#526058]">
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-base font-semibold text-muted">
                 zł
               </span>
             </div>
@@ -419,7 +419,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                   key={btn.label}
                   type="button"
                   onClick={() => addQuickAmount(btn.val)}
-                  className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D4DCD7] bg-[#FAFBFB] text-xs font-medium font-mono tabular-nums text-[#111814] hover:border-[#0D6E4F] hover:text-[#0D6E4F] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg border border-line-strong bg-surface-alt text-xs font-medium font-mono tabular-nums text-ink hover:border-brand-ink hover:text-brand-ink transition-colors whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {btn.label.slice(1)}
@@ -432,7 +432,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                     userTouchedAmountRef.current = true;
                     setAmountInput('');
                   }}
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium text-[#526058] hover:text-[#111814] transition-colors whitespace-nowrap"
+                  className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium text-muted hover:text-ink transition-colors whitespace-nowrap"
                 >
                   Wyczyść
                 </button>
@@ -442,9 +442,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
           {/* Store picker */}
           <div>
-            <span className="block text-sm font-medium text-[#111814] mb-2">Sklep / sieć</span>
+            <span className="block text-sm font-medium text-ink mb-2">Sklep / sieć</span>
             {!store && !ocrBusy && (
-              <p className="-mt-1 mb-2 text-xs text-[#92400E]">
+              <p className="-mt-1 mb-2 text-xs text-warn">
                 Nie rozpoznano sklepu — wybierz go, aby ustalić termin ważności.
               </p>
             )}
@@ -461,8 +461,8 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                     }}
                     className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-xs font-medium transition-colors truncate ${
                       selected
-                        ? 'bg-[#0D6E4F] border-[#0D6E4F] text-white'
-                        : 'bg-white border-[#DDE3DF] text-[#111814] hover:border-[#0D6E4F]/60'
+                        ? 'bg-brand border-brand-ink text-white'
+                        : 'bg-surface border-line-strong text-ink hover:border-brand-ink/60'
                     }`}
                   >
                     {preset.name}
@@ -480,7 +480,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                   setCustomStore(e.target.value);
                 }}
                 placeholder="Wpisz nazwę sklepu..."
-                className="mt-2.5 w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
+                className="mt-2.5 w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-line-strong text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink"
               />
             )}
           </div>
@@ -488,7 +488,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           {/* Scan date + calculated expiry date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="voucher-date" className="block text-xs font-medium text-[#526058] mb-1">
+              <label htmlFor="voucher-date" className="block text-xs font-medium text-muted mb-1">
                 Data zrobienia zdjęcia / skanu
               </label>
               <input
@@ -499,16 +499,16 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                   setExpiryFromOcr(false);
                   setDateInput(e.target.value);
                 }}
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-line-strong text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
-                <label htmlFor="voucher-expiry" className="text-xs font-medium text-[#526058]">
+                <label htmlFor="voucher-expiry" className="text-xs font-medium text-muted">
                   Ważny do
                 </label>
-                <span className="text-[11px] font-medium text-[#0D6E4F]">
+                <span className="text-[11px] font-medium text-brand-ink">
                   {expiryFromOcr
                     ? 'Z paragonu'
                     : !store
@@ -526,10 +526,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                   setExpiryFromOcr(false);
                   setExpiresAtInput(e.target.value);
                 }}
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-line-strong text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink"
               />
               {store && !expiresAtInput && (
-                <p className="mt-1 text-[11px] text-[#526058]">
+                <p className="mt-1 text-[11px] text-muted">
                   Brak daty = kupon bezterminowy (np. Auchan, Dino)
                 </p>
               )}
@@ -539,7 +539,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           {/* Optional metadata: bottles count & note */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="voucher-bottles" className="block text-xs font-medium text-[#526058] mb-1">
+              <label htmlFor="voucher-bottles" className="block text-xs font-medium text-muted mb-1">
                 Liczba opakowań (opcjonalnie)
               </label>
               <input
@@ -554,12 +554,12 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                   setBottlesInput(e.target.value);
                 }}
                 placeholder="np. 12"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] font-mono tabular-nums text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-line-strong font-mono tabular-nums text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink"
               />
             </div>
 
             <div>
-              <label htmlFor="voucher-note" className="block text-xs font-medium text-[#526058] mb-1">
+              <label htmlFor="voucher-note" className="block text-xs font-medium text-muted mb-1">
                 Notatka (opcjonalnie)
               </label>
               <input
@@ -569,13 +569,13 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="np. butelki PET, puszki"
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-line-strong text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink"
               />
             </div>
           </div>
 
           {formError && (
-            <p className="text-xs font-medium text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-3.5 py-2.5">
+            <p className="text-xs font-medium text-danger bg-danger-soft border border-danger-line rounded-xl px-3.5 py-2.5">
               {formError}
             </p>
           )}
@@ -585,13 +585,13 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[48px] px-4 py-2.5 rounded-xl border border-[#D4DCD7] text-sm font-medium text-[#526058] hover:text-[#111814] hover:bg-[#F4F7F5] transition-colors whitespace-nowrap"
+              className="min-h-[48px] px-4 py-2.5 rounded-xl border border-line-strong text-sm font-medium text-muted hover:text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
             >
               Anuluj
             </button>
             <button
               type="submit"
-              className="flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E] active:scale-[0.99] transition-all whitespace-nowrap"
+              className="flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover active:scale-[0.99] transition-all whitespace-nowrap"
             >
               <Check className="w-4 h-4 shrink-0" />
               <span>{editingVoucher ? 'Zapisz zmiany' : 'Zapisz kupon'}</span>

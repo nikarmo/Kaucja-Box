@@ -94,21 +94,21 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Month Navigator */}
-      <div className="flex items-center justify-between bg-white border border-[#E2E7E4] rounded-2xl px-3 py-2.5">
+      <div className="flex items-center justify-between bg-surface border border-line rounded-2xl px-3 py-2.5">
         <button
           type="button"
           onClick={() => onSelectMonth(shiftMonthKey(selectedMonth, -1))}
           aria-label="Poprzedni miesiąc"
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#111814] hover:bg-[#F2F5F3] transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-ink hover:bg-surface-hover transition-colors"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
 
         <div className="text-center">
-          <p className="font-display text-lg font-semibold text-[#111814]">
+          <p className="font-display text-lg font-semibold text-ink">
             {formatMonthLabel(selectedMonth)}
           </p>
-          <p className="text-xs text-[#526058] tabular-nums">
+          <p className="text-xs text-muted tabular-nums">
             {monthStats.count}{' '}
             {monthStats.count === 1
               ? 'zeskanowany kupon'
@@ -122,7 +122,7 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
           type="button"
           onClick={() => onSelectMonth(shiftMonthKey(selectedMonth, 1))}
           aria-label="Następny miesiąc"
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#111814] hover:bg-[#F2F5F3] transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-ink hover:bg-surface-hover transition-colors"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
@@ -130,38 +130,38 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
 
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[#0D6E4F] text-white rounded-2xl p-4 col-span-2 lg:col-span-1">
-          <p className="text-xs text-white/80">Suma w miesiącu</p>
+        <div className="bg-brand text-white rounded-2xl p-4 col-span-2 lg:col-span-1">
+          <p className="text-xs text-white">Suma w miesiącu</p>
           <p className="mt-1.5 font-display text-3xl font-bold tabular-nums">
             {formatPLN(monthStats.totalAmount)}
           </p>
-          <p className="mt-2 text-xs text-white/75 tabular-nums">
+          <p className="mt-2 text-xs text-white tabular-nums">
             Łącznie od początku: {formatPLN(allTimeTotal)}
           </p>
         </div>
 
-        <div className="bg-white border border-[#E2E7E4] rounded-2xl p-4">
-          <p className="text-xs text-[#526058]">Do wykorzystania</p>
-          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[#111814]">
+        <div className="bg-surface border border-line rounded-2xl p-4">
+          <p className="text-xs text-muted">Do wykorzystania</p>
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-ink">
             {formatPLN(monthStats.activeAmount)}
           </p>
-          <p className="mt-2 text-xs text-[#526058]">Aktywne kupony</p>
+          <p className="mt-2 text-xs text-muted">Aktywne kupony</p>
         </div>
 
-        <div className="bg-white border border-[#E2E7E4] rounded-2xl p-4">
-          <p className="text-xs text-[#526058]">Zrealizowane</p>
-          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[#111814]">
+        <div className="bg-surface border border-line rounded-2xl p-4">
+          <p className="text-xs text-muted">Zrealizowane</p>
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-ink">
             {formatPLN(monthStats.redeemedAmount)}
           </p>
-          <p className="mt-2 text-xs text-[#526058]">Odebrane w kasie</p>
+          <p className="mt-2 text-xs text-muted">Odebrane w kasie</p>
         </div>
 
-        <div className="bg-white border border-[#E2E7E4] rounded-2xl p-4 col-span-2 lg:col-span-1">
-          <p className="text-xs text-[#526058]">Średni kupon</p>
-          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[#111814]">
+        <div className="bg-surface border border-line rounded-2xl p-4 col-span-2 lg:col-span-1">
+          <p className="text-xs text-muted">Średni kupon</p>
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-ink">
             {formatPLN(monthStats.avg)}
           </p>
-          <p className="mt-2 text-xs text-[#526058] tabular-nums">
+          <p className="mt-2 text-xs text-muted tabular-nums">
             {monthStats.bottles > 0
               ? `Zapisano ${monthStats.bottles} opakowań`
               : `Na podstawie ${monthStats.count} skanów`}
@@ -170,13 +170,13 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
       </div>
 
       {/* 6-Month Comparison Chart */}
-      <div className="bg-white border border-[#E2E7E4] rounded-2xl p-5">
+      <div className="bg-surface border border-line rounded-2xl p-5">
         <div className="flex items-baseline justify-between gap-4 mb-5">
           <div>
-            <h3 className="font-display text-base font-semibold text-[#111814]">
+            <h3 className="font-display text-base font-semibold text-ink">
               Zwroty w ostatnich 6 miesiącach
             </h3>
-            <p className="text-xs text-[#526058] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Kliknij wybrany miesiąc, aby wyświetlić jego podsumowanie
             </p>
           </div>
@@ -191,11 +191,11 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
                 key={item.key}
                 type="button"
                 onClick={() => onSelectMonth(item.key)}
-                className="group flex flex-col items-center h-full justify-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E4F] rounded-xl"
+                className="group flex flex-col items-center h-full justify-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink rounded-xl"
               >
                 <span
                   className={`text-[11px] font-mono tabular-nums mb-1.5 transition-colors ${
-                    isSelected ? 'text-[#0D6E4F] font-semibold' : 'text-[#526058]'
+                    isSelected ? 'text-brand-ink font-semibold' : 'text-muted'
                   }`}
                 >
                   {item.amount > 0 ? `${item.amount.toFixed(0)} zł` : '0'}
@@ -204,17 +204,17 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
                   <div
                     className={`w-full rounded-t-lg transition-all duration-200 ${
                       isSelected
-                        ? 'bg-[#0D6E4F]'
+                        ? 'bg-brand-ink'
                         : item.amount > 0
-                        ? 'bg-[#CFE0D8] group-hover:bg-[#9CC1B2]'
-                        : 'bg-[#EEF2EF]'
+                        ? 'bg-bar group-hover:bg-bar-hover'
+                        : 'bg-track'
                     }`}
                     style={{ height: `${pct}%` }}
                   />
                 </div>
                 <span
                   className={`mt-2 text-xs whitespace-nowrap ${
-                    isSelected ? 'font-semibold text-[#111814]' : 'text-[#526058]'
+                    isSelected ? 'font-semibold text-ink' : 'text-muted'
                   }`}
                 >
                   {item.short}
@@ -226,17 +226,17 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
       </div>
 
       {/* Store Breakdown for Selected Month */}
-      <div className="bg-white border border-[#E2E7E4] rounded-2xl p-5">
-        <h3 className="font-display text-base font-semibold text-[#111814]">
+      <div className="bg-surface border border-line rounded-2xl p-5">
+        <h3 className="font-display text-base font-semibold text-ink">
           Podział według sklepów — {formatMonthLabel(selectedMonth)}
         </h3>
 
         {storeBreakdown.length === 0 ? (
-          <p className="mt-4 text-sm text-[#526058]">
+          <p className="mt-4 text-sm text-muted">
             Brak zapisanych skanów w tym miesiącu.
           </p>
         ) : (
-          <div className="mt-4 divide-y divide-[#EEF2EF]">
+          <div className="mt-4 divide-y divide-line-soft">
             {storeBreakdown.map((item) => {
               const preset = getStorePreset(item.store);
               const share =
@@ -248,7 +248,7 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
                   key={item.store}
                   type="button"
                   onClick={() => onFilterStoreAndOpenVouchers?.(item.store)}
-                  className="w-full py-3.5 text-left hover:bg-[#FAFBFB] transition-colors rounded-lg px-1 -mx-1"
+                  className="w-full py-3.5 text-left hover:bg-surface-alt transition-colors rounded-lg px-1 -mx-1"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -259,21 +259,21 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
                         {preset.short}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#111814] truncate">
+                        <p className="text-sm font-semibold text-ink truncate">
                           {item.store}
                         </p>
-                        <p className="text-xs text-[#526058] tabular-nums">
+                        <p className="text-xs text-muted tabular-nums">
                           {item.count} {item.count === 1 ? 'kupon' : item.count <= 4 ? 'kupony' : 'kuponów'} · {share}%
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono tabular-nums text-sm font-semibold text-[#111814] shrink-0">
+                    <span className="font-mono tabular-nums text-sm font-semibold text-ink shrink-0">
                       {formatPLN(item.amount)}
                     </span>
                   </div>
-                  <div className="mt-2.5 h-1.5 w-full rounded-full bg-[#EEF2EF] overflow-hidden">
+                  <div className="mt-2.5 h-1.5 w-full rounded-full bg-track overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#0D6E4F]"
+                      className="h-full rounded-full bg-brand-ink"
                       style={{ width: `${Math.max(share, 4)}%` }}
                     />
                   </div>

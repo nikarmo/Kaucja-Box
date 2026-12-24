@@ -6,6 +6,112 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+/* `inline` keeps the variables live, so [data-theme] also works on a part of the page */
+@theme inline {
+  --color-ink: var(--c-ink);
+  --color-ink-soft: var(--c-ink-soft);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
+  --color-placeholder: var(--c-placeholder);
+  --color-page: var(--c-page);
+  --color-surface: var(--c-surface);
+  --color-surface-alt: var(--c-surface-alt);
+  --color-surface-hover: var(--c-surface-hover);
+  --color-segment: var(--c-segment);
+  --color-track: var(--c-track);
+  --color-handle: var(--c-handle);
+  --color-inverse: var(--c-inverse);
+  --color-line: var(--c-line);
+  --color-line-soft: var(--c-line-soft);
+  --color-line-strong: var(--c-line-strong);
+  --color-brand: var(--c-brand);
+  --color-brand-hover: var(--c-brand-hover);
+  --color-brand-ink: var(--c-brand-ink);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-brand-soft-hover: var(--c-brand-soft-hover);
+  --color-bar: var(--c-bar);
+  --color-bar-hover: var(--c-bar-hover);
+  --color-danger: var(--c-danger);
+  --color-danger-strong: var(--c-danger-strong);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-danger-line: var(--c-danger-line);
+  --color-warn: var(--c-warn);
+  --color-warn-strong: var(--c-warn-strong);
+  --color-warn-soft: var(--c-warn-soft);
+  --color-warn-line: var(--c-warn-line);
+}
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --c-ink: #111814;
+  --c-ink-soft: #3B4840;
+  --c-muted: #526058;
+  --c-faint: #6B7A72;
+  --c-placeholder: #8A968F;
+  --c-page: #F6F8F7;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #FAFBFB;
+  --c-surface-hover: #F3F6F4;
+  --c-segment: #FFFFFF;
+  --c-track: #EAEFED;
+  --c-handle: #D5DDD8;
+  --c-inverse: #111814;
+  --c-line: #E2E7E4;
+  --c-line-soft: #EEF2EF;
+  --c-line-strong: #D4DCD7;
+  --c-brand: #0D6E4F;
+  --c-brand-hover: #09573E;
+  --c-brand-ink: #0D6E4F;
+  --c-brand-soft: #EEF4F1;
+  --c-brand-soft-hover: #E1ECE7;
+  --c-bar: #CFE0D8;
+  --c-bar-hover: #9CC1B2;
+  --c-danger: #991B1B;
+  --c-danger-strong: #B91C1C;
+  --c-danger-soft: #FEF2F2;
+  --c-danger-line: #FECACA;
+  --c-warn: #92400E;
+  --c-warn-strong: #B45309;
+  --c-warn-soft: #FFFBEB;
+  --c-warn-line: #FDE68A;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --c-ink: #E9EFEC;
+  --c-ink-soft: #C6D0CB;
+  --c-muted: #A6B3AC;
+  --c-faint: #92A099;
+  --c-placeholder: #7D8B84;
+  --c-page: #0E1411;
+  --c-surface: #18201C;
+  --c-surface-alt: #1D2622;
+  --c-surface-hover: #232D28;
+  --c-segment: #3B4841;
+  --c-track: #27322D;
+  --c-handle: #3B4841;
+  --c-inverse: #2A352F;
+  --c-line: #2A352F;
+  --c-line-soft: #232D28;
+  --c-line-strong: #3A4741;
+  --c-brand: #12805C;
+  --c-brand-hover: #0E6B4D;
+  --c-brand-ink: #5CC9A0;
+  --c-brand-soft: #17332A;
+  --c-brand-soft-hover: #1E4236;
+  --c-bar: #2F5D4C;
+  --c-bar-hover: #3F7A64;
+  --c-danger: #FCA5A5;
+  --c-danger-strong: #F87171;
+  --c-danger-soft: #3A1A1A;
+  --c-danger-line: #6B2A2A;
+  --c-warn: #FCD34D;
+  --c-warn-strong: #FBBF24;
+  --c-warn-soft: #33270D;
+  --c-warn-line: #6B5215;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
@@ -28,7 +134,7 @@
 }
 
 .pb-safe {
-  padding-bottom: max(0.5rem, var(--inset-bottom));
+  padding-bottom: var(--inset-bottom);
 }
 
 /* Bottom sheet that stays clear of both system bars */

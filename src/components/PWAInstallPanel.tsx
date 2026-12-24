@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import type { Voucher } from '../types/voucher';
+import type { ThemeSetting } from '../utils/theme';
 import { exportTextFile } from '../utils/fileExport';
 import { exportVouchersToCSV } from '../utils/voucherParser';
 
@@ -20,7 +21,7 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div
       role="status"
-      className="fixed bottom-[calc(5rem+var(--inset-bottom))] lg:bottom-5 left-4 z-40 flex items-center gap-2 rounded-xl bg-[#111814] px-3.5 py-2 text-xs font-medium text-white shadow-lg"
+      className="fixed bottom-[calc(4.5rem+var(--inset-bottom))] lg:bottom-5 left-4 z-40 flex items-center gap-2 rounded-xl bg-inverse px-3.5 py-2 text-xs font-medium text-white shadow-lg"
     >
       <WifiOff className="w-3.5 h-3.5 text-[#FBBF24] shrink-0" />
       <span>Tryb offline — zapis lokalny w telefonie aktywny</span>
@@ -39,7 +40,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
       <button
         type="button"
         onClick={() => void install()}
-        className={`inline-flex items-center justify-center gap-2 rounded-xl bg-[#0D6E4F] text-white font-semibold hover:bg-[#09573E] transition-colors whitespace-nowrap shrink-0 ${
+        className={`inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white font-semibold hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0 ${
           compact ? 'min-h-[40px] px-3.5 py-2 text-xs' : 'min-h-[48px] px-5 py-2.5 text-sm w-full sm:w-auto'
         }`}
       >
@@ -55,11 +56,11 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl border border-[#D4DCD7] bg-white text-[#111814] font-medium hover:bg-[#F4F7F5] transition-colors whitespace-nowrap shrink-0 ${
+          className={`inline-flex items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface text-ink font-medium hover:bg-surface-hover transition-colors whitespace-nowrap shrink-0 ${
             compact ? 'min-h-[40px] px-3 py-2 text-xs' : 'min-h-[44px] px-4 py-2 text-sm'
           }`}
         >
-          <Smartphone className="w-4 h-4 text-[#0D6E4F] shrink-0" />
+          <Smartphone className="w-4 h-4 text-brand-ink shrink-0" />
           <span>Dodaj na ekran główny</span>
         </button>
 
@@ -69,11 +70,11 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
             role="dialog"
             aria-modal="true"
           >
-            <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl space-y-4">
-              <h3 className="font-display text-lg font-semibold text-[#111814]">
+            <div className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-xl space-y-4">
+              <h3 className="font-display text-lg font-semibold text-ink">
                 Instalacja na iPhone / iPad
               </h3>
-              <ol className="text-sm text-[#526058] space-y-2 list-decimal list-inside leading-relaxed">
+              <ol className="text-sm text-muted space-y-2 list-decimal list-inside leading-relaxed">
                 <li>Kliknij przycisk <strong>Udostępnij</strong> na dolnym pasku Safari.</li>
                 <li>Przewiń w dół i wybierz <strong>Do ekranu początkowego</strong>.</li>
                 <li>Potwierdź przyciskiem <strong>Dodaj</strong> — ikona KaucjaBox pojawi się jak zwykła aplikacja.</li>
@@ -81,7 +82,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="w-full min-h-[44px] rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E] transition-colors"
+                className="w-full min-h-[44px] rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors"
               >
                 Rozumiem
               </button>
@@ -95,6 +96,12 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
   return null;
 };
 
+const THEME_OPTIONS: { value: ThemeSetting; label: string }[] = [
+  { value: 'system', label: 'Systemowy' },
+  { value: 'light', label: 'Jasny' },
+  { value: 'dark', label: 'Ciemny' },
+];
+
 interface AppSettingsViewProps {
   vouchers: Voucher[];
   reminders: {
@@ -102,6 +109,7 @@ interface AppSettingsViewProps {
     enabled: boolean;
     setEnabled: (enabled: boolean) => Promise<boolean>;
   };
+  theme: { setting: ThemeSetting; setSetting: (setting: ThemeSetting) => void };
   onImportJSON: (text: string) => { added: number; skipped: number; error?: string };
   onLoadSamples: () => boolean;
   onClearAll: () => boolean;
@@ -110,6 +118,7 @@ interface AppSettingsViewProps {
 export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   vouchers,
   reminders,
+  theme,
   onImportJSON,
   onLoadSamples,
   onClearAll,
@@ -183,23 +192,23 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   return (
     <div className="space-y-5 max-w-2xl">
       {/* Install on Android / Mobile PWA section */}
-      <section className="bg-white border border-[#E2E7E4] rounded-2xl p-5 space-y-4">
+      <section className="bg-surface border border-line rounded-2xl p-5 space-y-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#EEF4F1] text-[#0D6E4F] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-brand-soft text-brand-ink flex items-center justify-center shrink-0">
             <Smartphone className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <h2 className="font-display text-base font-semibold text-[#111814]">
+            <h2 className="font-display text-base font-semibold text-ink">
               Aplikacja na telefon Android (PWA / Offline)
             </h2>
-            <p className="text-sm text-[#526058] leading-relaxed">
+            <p className="text-sm text-muted leading-relaxed">
               KaucjaBox działa w trybie samodzielnej aplikacji bez przeglądarki i zapisuje wszystkie kupony lokalnie w pamięci telefonu — nawet bez dostępu do internetu w sklepie.
             </p>
           </div>
         </div>
 
         {isInstalled ? (
-          <div className="flex items-center gap-2 text-sm font-medium text-[#0D6E4F] bg-[#EEF4F1] rounded-xl px-4 py-3">
+          <div className="flex items-center gap-2 text-sm font-medium text-brand-ink bg-brand-soft rounded-xl px-4 py-3">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>Aplikacja jest już zainstalowana na tym urządzeniu.</span>
           </div>
@@ -207,8 +216,8 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           <div className="space-y-3">
             <PWAInstallButton />
             {!isInstallable && (
-              <div className="rounded-xl bg-[#FAFBFB] border border-[#E7ECE9] p-4 text-xs text-[#526058] space-y-2 leading-relaxed">
-                <p className="font-semibold text-[#111814]">
+              <div className="rounded-xl bg-surface-alt border border-line p-4 text-xs text-muted space-y-2 leading-relaxed">
+                <p className="font-semibold text-ink">
                   Jak zainstalować na Androidzie (Chrome):
                 </p>
                 <ol className="list-decimal list-inside space-y-1">
@@ -222,14 +231,39 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
         )}
       </section>
 
+      <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
+        <h2 id="theme-heading" className="font-display text-base font-semibold text-ink">
+          Motyw
+        </h2>
+        <div
+          role="group"
+          aria-labelledby="theme-heading"
+          className="flex p-1 rounded-xl bg-track"
+        >
+          {THEME_OPTIONS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={theme.setting === value}
+              onClick={() => theme.setSetting(value)}
+              className={`flex-1 min-h-[44px] px-2 rounded-lg text-sm font-medium transition-colors ${
+                theme.setting === value ? 'bg-segment text-ink shadow-xs' : 'text-muted'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
       {reminders.supported && (
-        <section className="bg-white border border-[#E2E7E4] rounded-2xl p-5 space-y-2">
+        <section className="bg-surface border border-line rounded-2xl p-5 space-y-2">
           <label className="flex items-center justify-between gap-4 min-h-[44px]">
             <span>
-              <span className="block font-display text-base font-semibold text-[#111814]">
+              <span className="block font-display text-base font-semibold text-ink">
                 Przypomnienia o terminie ważności
               </span>
-              <span className="block text-xs text-[#526058] mt-0.5">
+              <span className="block text-xs text-muted mt-0.5">
                 Powiadomienie 3 dni przed końcem i w ostatnim dniu, około 10:00.
               </span>
             </span>
@@ -244,20 +278,20 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
                   );
                 }
               }}
-              className="w-6 h-6 shrink-0 accent-[#0D6E4F]"
+              className="w-6 h-6 shrink-0 accent-brand-ink"
             />
           </label>
-          {reminderError && <p className="text-xs font-medium text-[#991B1B]">{reminderError}</p>}
+          {reminderError && <p className="text-xs font-medium text-danger">{reminderError}</p>}
         </section>
       )}
 
       {/* Backup & Export */}
-      <section className="bg-white border border-[#E2E7E4] rounded-2xl p-5 space-y-4">
+      <section className="bg-surface border border-line rounded-2xl p-5 space-y-4">
         <div>
-          <h2 className="font-display text-base font-semibold text-[#111814]">
+          <h2 className="font-display text-base font-semibold text-ink">
             Eksport i kopia zapasowa danych
           </h2>
-          <p className="text-xs text-[#526058] mt-1 tabular-nums">
+          <p className="text-xs text-muted mt-1 tabular-nums">
             Aktualnie zapisane w telefonie: {vouchers.length}{' '}
             {vouchers.length === 1 ? 'kupon' : vouchers.length >= 2 && vouchers.length <= 4 ? 'kupony' : 'kuponów'}.
           </p>
@@ -276,9 +310,9 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
             type="button"
             disabled={vouchers.length === 0}
             onClick={handleExportCSV}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-[#D4DCD7] bg-white text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] disabled:opacity-45 transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover disabled:opacity-45 transition-colors whitespace-nowrap"
           >
-            <FileSpreadsheet className="w-4 h-4 text-[#0D6E4F] shrink-0" />
+            <FileSpreadsheet className="w-4 h-4 text-brand-ink shrink-0" />
             <span>Eksport CSV</span>
           </button>
 
@@ -286,18 +320,18 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
             type="button"
             disabled={vouchers.length === 0}
             onClick={handleExportJSON}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-[#D4DCD7] bg-white text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] disabled:opacity-45 transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover disabled:opacity-45 transition-colors whitespace-nowrap"
           >
-            <Download className="w-4 h-4 text-[#0D6E4F] shrink-0" />
+            <Download className="w-4 h-4 text-brand-ink shrink-0" />
             <span>Kopia JSON</span>
           </button>
 
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-[#D4DCD7] bg-white text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
           >
-            <FileUp className="w-4 h-4 text-[#0D6E4F] shrink-0" />
+            <FileUp className="w-4 h-4 text-brand-ink shrink-0" />
             <span>Import JSON</span>
           </button>
         </div>
@@ -306,8 +340,8 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           <p
             className={`text-xs font-medium rounded-xl px-3.5 py-2.5 ${
               feedback.type === 'ok'
-                ? 'bg-[#EEF4F1] text-[#0D6E4F]'
-                : 'bg-[#FEF2F2] text-[#991B1B]'
+                ? 'bg-brand-soft text-brand-ink'
+                : 'bg-danger-soft text-danger'
             }`}
           >
             {feedback.text}
@@ -316,8 +350,8 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
       </section>
 
       {/* Demo Data & Reset */}
-      <section className="bg-white border border-[#E2E7E4] rounded-2xl p-5 space-y-3">
-        <h2 className="font-display text-base font-semibold text-[#111814]">
+      <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
+        <h2 className="font-display text-base font-semibold text-ink">
           Dane testowe i czyszczenie pamięci
         </h2>
         <div className="flex flex-wrap gap-2.5">
@@ -326,7 +360,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
             onClick={() => {
               if (onLoadSamples()) setFeedback({ type: 'ok', text: 'Dodano przykładowe kupony z bieżącego i poprzedniego miesiąca.' });
             }}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#EEF4F1] text-sm font-medium text-[#0D6E4F] hover:bg-[#E1ECE7] transition-colors whitespace-nowrap"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-brand-soft text-sm font-medium text-brand-ink hover:bg-brand-soft-hover transition-colors whitespace-nowrap"
           >
             Wczytaj przykładowe kupony
           </button>
@@ -336,7 +370,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-[#FECACA] text-sm font-medium text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-danger-line text-sm font-medium text-danger-strong hover:bg-danger-soft transition-colors whitespace-nowrap"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
                 <span>Wyczyść wszystkie dane</span>

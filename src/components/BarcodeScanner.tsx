@@ -526,14 +526,14 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       />
 
       {/* Mode Switcher */}
-      <div className="grid grid-cols-2 gap-1 p-1 bg-[#EAEFED] rounded-xl">
+      <div className="grid grid-cols-2 gap-1 p-1 bg-track rounded-xl">
         <button
           type="button"
           onClick={() => setMode('camera')}
           className={`flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
             mode === 'camera'
-              ? 'bg-white text-[#111814] shadow-xs'
-              : 'text-[#526058] hover:text-[#111814]'
+              ? 'bg-segment text-ink shadow-xs'
+              : 'text-muted hover:text-ink'
           }`}
         >
           <Camera className="w-4 h-4 shrink-0" />
@@ -544,8 +544,8 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
           onClick={() => setMode('manual')}
           className={`flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
             mode === 'manual'
-              ? 'bg-white text-[#111814] shadow-xs'
-              : 'text-[#526058] hover:text-[#111814]'
+              ? 'bg-segment text-ink shadow-xs'
+              : 'text-muted hover:text-ink'
           }`}
         >
           <Keyboard className="w-4 h-4 shrink-0" />
@@ -554,7 +554,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       </div>
 
       {mode === 'camera' ? (
-        <div className="bg-[#0F1512] border border-[#222E28] rounded-2xl overflow-hidden shadow-sm">
+        <div data-theme="light" className="bg-[#0F1512] border border-[#222E28] rounded-2xl overflow-hidden shadow-sm">
           {/* Tall full-frame portrait camera preview */}
           <div className="relative bg-[#0F1512] aspect-[3/4] max-h-[64vh] w-full overflow-hidden flex items-center justify-center">
             <video
@@ -611,7 +611,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                   aria-label={zoom2x ? 'Wyłącz przybliżenie 2x' : 'Włącz przybliżenie 2x'}
                   className={`min-h-[44px] min-w-[44px] px-2.5 flex items-center justify-center gap-1 rounded-xl text-xs font-semibold backdrop-blur-xs transition-colors ${
                     zoom2x
-                      ? 'bg-[#0D6E4F] text-white'
+                      ? 'bg-brand text-white'
                       : 'bg-black/55 text-white hover:bg-black/75'
                   }`}
                 >
@@ -626,7 +626,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                     aria-label={torchOn ? 'Wyłącz latarkę' : 'Włącz latarkę'}
                     className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl backdrop-blur-xs transition-colors ${
                       torchOn
-                        ? 'bg-[#0D6E4F] text-white'
+                        ? 'bg-brand text-white'
                         : 'bg-black/55 text-white hover:bg-black/75'
                     }`}
                   >
@@ -652,7 +652,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                   <button
                     type="button"
                     onClick={handleRetake}
-                    className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white text-[#111814] text-sm font-semibold hover:bg-white/90 transition-colors whitespace-nowrap"
+                    className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white text-ink text-sm font-semibold hover:bg-white/90 transition-colors whitespace-nowrap"
                   >
                     <RotateCcw className="w-4 h-4 shrink-0" />
                     <span>Zrób ponownie</span>
@@ -691,7 +691,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                   <button
                     type="button"
                     onClick={() => void startCamera()}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white text-[#111814] text-sm font-medium hover:bg-white/90 transition-colors"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white text-ink text-sm font-medium hover:bg-white/90 transition-colors"
                   >
                     <RefreshCw className="w-4 h-4" />
                     <span>Spróbuj ponownie</span>
@@ -699,7 +699,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#0D6E4F] text-white text-sm font-medium hover:bg-[#09573E] transition-colors"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-brand text-white text-sm font-medium hover:bg-brand-hover transition-colors"
                   >
                     <ImageUp className="w-4 h-4" />
                     <span>Wybierz z galerii</span>
@@ -710,7 +710,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
           </div>
 
           {/* Native-style camera shutter dock */}
-          <div className="px-4 py-4 bg-[#111814] border-t border-white/10 grid grid-cols-3 items-center gap-2">
+          <div className="px-4 py-4 bg-inverse border-t border-white/10 grid grid-cols-3 items-center gap-2">
             {/* Left: Gallery */}
             <div className="flex justify-start">
               <button
@@ -734,7 +734,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                 className="w-[68px] h-[68px] rounded-full border-[3px] border-white p-1 flex items-center justify-center active:scale-92 transition-transform disabled:opacity-40"
               >
                 <span className="w-full h-full rounded-full bg-white hover:bg-[#E7F5EE] transition-colors flex items-center justify-center">
-                  <Camera className="w-6 h-6 text-[#0D6E4F]" />
+                  <Camera className="w-6 h-6 text-brand-ink" />
                 </span>
               </button>
             </div>
@@ -748,7 +748,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                 aria-pressed={autoScan}
                 className={`inline-flex flex-col items-center justify-center gap-1 min-h-[52px] min-w-[68px] px-2.5 py-1.5 rounded-xl transition-all disabled:opacity-40 ${
                   autoScan
-                    ? 'bg-[#0D6E4F] text-white'
+                    ? 'bg-brand text-white'
                     : 'text-white/75 hover:bg-white/10 hover:text-white'
                 }`}
               >
@@ -767,12 +767,12 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       ) : (
         <form
           onSubmit={handleManualSubmit}
-          className="bg-white border border-[#E2E7E4] rounded-2xl p-5 space-y-4"
+          className="bg-surface border border-line rounded-2xl p-5 space-y-4"
         >
           <div>
             <label
               htmlFor="manual-barcode-input"
-              className="block text-sm font-medium text-[#111814] mb-1.5"
+              className="block text-sm font-medium text-ink mb-1.5"
             >
               Numer kodu kreskowego z kuponu
             </label>
@@ -784,9 +784,9 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
               placeholder="np. 9841472552221179751907300603"
-              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-[#D4DCD7] bg-[#FAFBFB] font-mono text-base tracking-wider text-[#111814] placeholder:text-[#8A968F] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F] focus:border-[#0D6E4F]"
+              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-line-strong bg-surface-alt font-mono text-base tracking-wider text-ink placeholder:text-placeholder focus:outline-none focus:ring-2 focus:ring-brand-ink focus:border-brand-ink"
             />
-            <p className="mt-2 text-xs text-[#526058]">
+            <p className="mt-2 text-xs text-muted">
               Obsługuje kody CODE-128 (Biedronka, Lidl, RVM Systems), EAN-13, EAN-8, ITF i QR.
             </p>
           </div>
@@ -795,14 +795,14 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
             <button
               type="submit"
               disabled={!manualCode.trim()}
-              className="flex-1 min-h-[48px] px-5 py-2.5 rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E] disabled:opacity-40 transition-colors whitespace-nowrap"
+              className="flex-1 min-h-[48px] px-5 py-2.5 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover disabled:opacity-40 transition-colors whitespace-nowrap"
             >
               Dalej — uzupełnij sklep i kwotę
             </button>
             <button
               type="button"
               onClick={() => onDetected(generateSampleRvmBarcode())}
-              className="min-h-[48px] px-4 py-2.5 rounded-xl bg-[#EEF4F1] text-sm font-medium text-[#0D6E4F] hover:bg-[#E1ECE7] transition-colors whitespace-nowrap"
+              className="min-h-[48px] px-4 py-2.5 rounded-xl bg-brand-soft text-sm font-medium text-brand-ink hover:bg-brand-soft-hover transition-colors whitespace-nowrap"
             >
               Wypełnij testowy kod
             </button>
@@ -812,13 +812,13 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
 
       {mode === 'camera' && (
         <div className="flex items-center justify-between gap-2 px-1">
-          <p className="text-xs text-[#526058]">
+          <p className="text-xs text-muted">
             Cały kupon w kadrze ułatwia automatyczny odczyt sklepu i kwoty.
           </p>
           <button
             type="button"
             onClick={() => onDetected(generateSampleRvmBarcode())}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#EEF4F1] text-xs font-medium text-[#0D6E4F] hover:bg-[#E1ECE7] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-brand-soft text-xs font-medium text-brand-ink hover:bg-brand-soft-hover transition-colors whitespace-nowrap shrink-0"
           >
             <QrCode className="w-3.5 h-3.5 shrink-0" />
             <span>Testowy kupon</span>

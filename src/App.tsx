@@ -18,6 +18,7 @@ import { VoucherDetailSheet } from './components/VoucherDetailSheet';
 import { VoucherFormSheet } from './components/VoucherFormSheet';
 import { useBackButton } from './hooks/useBackButton';
 import { useExpiryReminders } from './hooks/useExpiryReminders';
+import { useTheme } from './hooks/useTheme';
 import { SAVE_ERROR, useVouchers } from './hooks/useVouchers';
 import type { AppTab, ParsedBarcodeResult, Voucher } from './types/voucher';
 import {
@@ -170,6 +171,8 @@ export default function App() {
   };
 
   const isFormOpen = Boolean(pendingScan || editingVoucher);
+  const theme = useTheme(selectedVoucher !== null && showAtTill);
+
   useBackButton(isFormOpen || selectedVoucher !== null || activeTab !== 'vouchers', () => {
     if (isFormOpen) closeForm();
     else if (selectedVoucher && showAtTill) setShowAtTill(false);
@@ -179,19 +182,19 @@ export default function App() {
   const duplicateForPending = pendingScan ? findDuplicateByCode(pendingScan.code) : undefined;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F8F7] text-[#111814]">
+    <div className="min-h-screen flex flex-col bg-page text-ink">
       {/* Desktop Top Navigation Bar (Strict 3-Zone Contract) */}
-      <header className="hidden lg:block pt-safe sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#E2E7E4]">
+      <header className="hidden lg:block pt-safe sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-line">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
             onClick={() => setActiveTab('vouchers')}
-            className="font-display text-xl font-bold tracking-tight text-[#111814] whitespace-nowrap shrink-0"
+            className="font-display text-xl font-bold tracking-tight text-ink whitespace-nowrap shrink-0"
           >
             KaucjaBox
           </button>
 
-          <nav className="flex items-center gap-7 text-sm font-medium text-[#526058]" aria-label="Nawigacja główna">
+          <nav className="flex items-center gap-7 text-sm font-medium text-muted" aria-label="Nawigacja główna">
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -201,8 +204,8 @@ export default function App() {
                   onClick={() => setActiveTab(item.id)}
                   className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'border-[#0D6E4F] text-[#111814] font-semibold'
-                      : 'border-transparent hover:text-[#111814]'
+                      ? 'border-brand-ink text-ink font-semibold'
+                      : 'border-transparent hover:text-ink'
                   }`}
                 >
                   {item.label}
@@ -215,7 +218,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('scanner')}
-              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
             >
               <ScanBarcode className="w-4 h-4 shrink-0" />
               <span>Skanuj kod</span>
@@ -225,12 +228,12 @@ export default function App() {
       </header>
 
       {/* Mobile Compact Sticky Top Bar (52px) */}
-      <header className="lg:hidden pt-safe sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#E2E7E4]">
+      <header className="lg:hidden pt-safe sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-line">
         <div className="h-[52px] px-4 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setActiveTab('vouchers')}
-            className="font-display text-lg font-bold tracking-tight text-[#111814] whitespace-nowrap shrink-0"
+            className="font-display text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0"
           >
             KaucjaBox
           </button>
@@ -241,7 +244,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('scanner')}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0D6E4F] text-white text-xs font-semibold hover:bg-[#09573E] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4 shrink-0" />
                 <span>Skanuj</span>
@@ -263,22 +266,22 @@ export default function App() {
               )}
 
               {/* Wallet Summary Hero Card */}
-              <section className="bg-white border border-[#E2E7E4] rounded-2xl p-5 sm:p-6">
+              <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                    <h1 className="text-sm font-medium text-[#526058]">Do odebrania</h1>
-                    <p className="mt-1 font-display text-4xl sm:text-5xl font-bold tabular-nums tracking-tight text-[#0D6E4F]">
+                    <h1 className="text-sm font-medium text-muted">Do odebrania</h1>
+                    <p className="mt-1 font-display text-4xl sm:text-5xl font-bold tabular-nums tracking-tight text-brand-ink">
                       {formatPLN(summary.usableAmount)}
                     </p>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-[#526058] tabular-nums">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-muted tabular-nums">
                       <span>
                         Ważne kupony:{' '}
-                        <strong className="font-semibold text-[#111814]">{summary.usableCount}</strong>
+                        <strong className="font-semibold text-ink">{summary.usableCount}</strong>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
                         Zrealizowane:{' '}
-                        <strong className="font-semibold text-[#111814]">
+                        <strong className="font-semibold text-ink">
                           {formatPLN(summary.redeemedAmount)}
                         </strong>
                       </span>
@@ -287,7 +290,7 @@ export default function App() {
                           <span aria-hidden="true">·</span>
                           <span>
                             Przeterminowane:{' '}
-                            <strong className="font-semibold text-[#B91C1C]">
+                            <strong className="font-semibold text-danger-strong">
                               {formatPLN(summary.expiredAmount)}
                             </strong>
                           </span>
@@ -299,7 +302,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('scanner')}
-                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E] active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
                   >
                     <ScanBarcode className="w-4 h-4 shrink-0" />
                     <span>Zeskanuj kupon</span>
@@ -309,7 +312,7 @@ export default function App() {
 
               {/* Filter & Search Toolbar */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                <div className="grid grid-cols-3 gap-1 p-1 bg-[#EAEFED] rounded-xl shrink-0">
+                <div className="grid grid-cols-3 gap-1 p-1 bg-track rounded-xl shrink-0">
                   {(
                     [
                       { id: 'active', label: `Aktywne (${summary.activeCount})` },
@@ -323,8 +326,8 @@ export default function App() {
                       onClick={() => setStatusFilter(tab.id)}
                       className={`min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap tabular-nums ${
                         statusFilter === tab.id
-                          ? 'bg-white text-[#111814] shadow-xs'
-                          : 'text-[#526058] hover:text-[#111814]'
+                          ? 'bg-segment text-ink shadow-xs'
+                          : 'text-muted hover:text-ink'
                       }`}
                     >
                       {tab.label}
@@ -333,20 +336,20 @@ export default function App() {
                 </div>
 
                 <div className="relative flex-1 sm:max-w-xs">
-                  <Search className="w-4 h-4 text-[#6E7C74] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-faint absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Szukaj sklepu lub kodu..."
-                    className="w-full min-h-[44px] pl-10 pr-9 py-2 rounded-xl border border-[#DCE3DF] bg-white text-sm text-[#111814] placeholder:text-[#8A968F] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
+                    className="w-full min-h-[44px] pl-10 pr-9 py-2 rounded-xl border border-line-strong bg-surface text-sm text-ink placeholder:text-placeholder focus:outline-none focus:ring-2 focus:ring-brand-ink"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
                       aria-label="Wyczyść wyszukiwanie"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#526058] hover:text-[#111814]"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-muted hover:text-ink"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -356,15 +359,15 @@ export default function App() {
 
               {/* Active Store Filter Notice */}
               {storeFilter !== 'all' && (
-                <div className="flex items-center justify-between text-xs text-[#526058] px-1">
+                <div className="flex items-center justify-between text-xs text-muted px-1">
                   <span>
                     Filtrowanie według sklepu:{' '}
-                    <strong className="font-semibold text-[#111814]">{storeFilter}</strong>
+                    <strong className="font-semibold text-ink">{storeFilter}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={() => setStoreFilter('all')}
-                    className="font-medium text-[#0D6E4F] hover:underline py-1"
+                    className="font-medium text-brand-ink hover:underline py-1"
                   >
                     Pokaż wszystkie sklepy
                   </button>
@@ -372,14 +375,14 @@ export default function App() {
               )}
 
               {/* Saved Vouchers List */}
-              <section className="bg-white border border-[#E2E7E4] rounded-2xl overflow-hidden">
+              <section className="bg-surface border border-line rounded-2xl overflow-hidden">
                 {filteredVouchers.length === 0 ? (
                   <div className="px-6 py-12 text-center space-y-4">
-                    <div className="w-12 h-12 mx-auto rounded-2xl bg-[#EEF4F1] text-[#0D6E4F] flex items-center justify-center">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-brand-soft text-brand-ink flex items-center justify-center">
                       <ScanBarcode className="w-6 h-6" />
                     </div>
                     <div className="space-y-1 max-w-sm mx-auto">
-                      <h2 className="font-display text-base font-semibold text-[#111814]">
+                      <h2 className="font-display text-base font-semibold text-ink">
                         {vouchers.length === 0
                           ? 'Brak zapisanych kuponów'
                           : listedVouchers.length === 0
@@ -388,7 +391,7 @@ export default function App() {
                             : 'Brak użytych kuponów'
                           : 'Brak kuponów spełniających kryteria'}
                       </h2>
-                      <p className="text-sm text-[#526058]">
+                      <p className="text-sm text-muted">
                         {listedVouchers.length === 0
                           ? 'Zeskanuj kod kreskowy z automatu kaucyjnego, aby zapisać go w portfelu.'
                           : 'Zmień filtr statusu lub wyczyść wyszukiwanie.'}
@@ -398,7 +401,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setActiveTab('scanner')}
-                        className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#0D6E4F] text-white text-sm font-semibold hover:bg-[#09573E] transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors whitespace-nowrap"
                       >
                         <ScanBarcode className="w-4 h-4 shrink-0" />
                         <span>Otwórz skaner</span>
@@ -411,7 +414,7 @@ export default function App() {
                               loadSampleVouchers() ? 'Wczytano przykładowe kupony kaucyjne' : SAVE_ERROR
                             );
                           }}
-                          className="min-h-[44px] px-4 py-2 rounded-xl border border-[#D4DCD7] bg-white text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] transition-colors whitespace-nowrap"
+                          className="min-h-[44px] px-4 py-2 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
                         >
                           Wczytaj przykładowe kupony
                         </button>
@@ -419,7 +422,7 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <ul className="divide-y divide-[#EEF2EF]">
+                  <ul className="divide-y divide-line-soft">
                     {filteredVouchers.map((voucher) => {
                       const preset = getStorePreset(voucher.store);
                       const isRedeemed = voucher.status === 'redeemed';
@@ -429,7 +432,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setSelectedVoucherId(voucher.id)}
-                            className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAFBFB] active:bg-[#F2F5F3] transition-colors"
+                            className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-surface-alt active:bg-surface-hover transition-colors"
                           >
                             <div className="flex items-center gap-3.5 min-w-0">
                               <div
@@ -448,34 +451,34 @@ export default function App() {
                                 <div className="flex items-center gap-2">
                                   <span
                                     className={`text-sm sm:text-base font-semibold truncate ${
-                                      isRedeemed ? 'text-[#526058] line-through' : 'text-[#111814]'
+                                      isRedeemed ? 'text-muted line-through' : 'text-ink'
                                     }`}
                                   >
                                     {voucher.store}
                                   </span>
                                   {isRedeemed && (
                                     <CheckCircle2
-                                      className="w-4 h-4 text-[#0D6E4F] shrink-0"
+                                      className="w-4 h-4 text-brand-ink shrink-0"
                                       aria-label="Zrealizowany"
                                     />
                                   )}
                                 </div>
 
-                                <p className="mt-0.5 font-mono tabular-nums text-xs sm:text-[13px] text-[#3B4840] truncate">
+                                <p className="mt-0.5 font-mono tabular-nums text-xs sm:text-[13px] text-ink-soft truncate">
                                   {formatBarcodeDisplay(voucher.code)}
                                 </p>
 
-                                <p className="mt-0.5 text-xs text-[#6B7A72] tabular-nums truncate">
+                                <p className="mt-0.5 text-xs text-faint tabular-nums truncate">
                                   {isRedeemed ? (
                                     'Zrealizowany'
                                   ) : (
                                     <span
                                       className={
                                         expiry.state === 'expired'
-                                          ? 'text-[#B91C1C] font-medium'
+                                          ? 'text-danger-strong font-medium'
                                           : expiry.state === 'soon'
-                                          ? 'text-[#B45309] font-medium'
-                                          : 'text-[#526058]'
+                                          ? 'text-warn-strong font-medium'
+                                          : 'text-muted'
                                       }
                                     >
                                       {expiry.shortStatus}
@@ -496,12 +499,12 @@ export default function App() {
                             <div className="text-right shrink-0 pl-2">
                               <p
                                 className={`font-mono tabular-nums text-base sm:text-lg font-semibold ${
-                                  isRedeemed ? 'text-[#6B7A72]' : 'text-[#111814]'
+                                  isRedeemed ? 'text-faint' : 'text-ink'
                                 }`}
                               >
                                 {formatPLN(voucher.amount)}
                               </p>
-                              <p className="text-[11px] text-[#0D6E4F] font-medium mt-0.5">
+                              <p className="text-[11px] text-brand-ink font-medium mt-0.5">
                                 Pokaż kod
                               </p>
                             </div>
@@ -516,16 +519,16 @@ export default function App() {
 
             {/* Right Sidebar Column (Desktop + Below on Mobile): Store Breakdown & Quick Install */}
             <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
-              <div className="bg-white border border-[#E2E7E4] rounded-2xl p-5">
+              <div className="bg-surface border border-line rounded-2xl p-5">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-base font-semibold text-[#111814]">
+                  <h2 className="font-display text-base font-semibold text-ink">
                     Sklepy
                   </h2>
                   {storeFilter !== 'all' && (
                     <button
                       type="button"
                       onClick={() => setStoreFilter('all')}
-                      className="text-xs font-medium text-[#0D6E4F] hover:underline"
+                      className="text-xs font-medium text-brand-ink hover:underline"
                     >
                       Resetuj
                     </button>
@@ -533,11 +536,11 @@ export default function App() {
                 </div>
 
                 {listedStores.length === 0 ? (
-                  <p className="mt-3 text-sm text-[#526058]">
+                  <p className="mt-3 text-sm text-muted">
                     Po zeskanowaniu kuponów zobaczysz tutaj sumę zwrotów z rozbiciem na poszczególne sklepy.
                   </p>
                 ) : (
-                  <div className="mt-3 divide-y divide-[#EEF2EF]">
+                  <div className="mt-3 divide-y divide-line-soft">
                     {listedStores.map((item) => {
                       const active = storeFilter === item.store;
                       const pct =
@@ -550,25 +553,25 @@ export default function App() {
                           type="button"
                           onClick={() => setStoreFilter(active ? 'all' : item.store)}
                           className={`w-full py-3 text-left transition-colors rounded-lg px-2 -mx-2 ${
-                            active ? 'bg-[#EEF4F1]' : 'hover:bg-[#FAFBFB]'
+                            active ? 'bg-brand-soft' : 'hover:bg-surface-alt'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 text-sm">
-                            <span className="font-medium text-[#111814] truncate">{item.store}</span>
-                            <span className="font-mono tabular-nums font-semibold text-[#111814] shrink-0">
+                            <span className="font-medium text-ink truncate">{item.store}</span>
+                            <span className="font-mono tabular-nums font-semibold text-ink shrink-0">
                               {formatPLN(item.amount)}
                             </span>
                           </div>
-                          <div className="mt-1.5 flex items-center justify-between text-xs text-[#526058] tabular-nums">
+                          <div className="mt-1.5 flex items-center justify-between text-xs text-muted tabular-nums">
                             <span>
                               {item.count}{' '}
                               {item.count === 1 ? 'kupon' : item.count <= 4 ? 'kupony' : 'kuponów'}
                             </span>
                             <span>{pct}%</span>
                           </div>
-                          <div className="mt-1.5 h-1.5 w-full rounded-full bg-[#E8EEEC] overflow-hidden">
+                          <div className="mt-1.5 h-1.5 w-full rounded-full bg-track overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-[#0D6E4F]"
+                              className="h-full rounded-full bg-brand-ink"
                               style={{ width: `${Math.max(pct, 5)}%` }}
                             />
                           </div>
@@ -581,18 +584,18 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('stats')}
-                  className="mt-4 w-full min-h-[44px] rounded-xl border border-[#D4DCD7] text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] transition-colors"
+                  className="mt-4 w-full min-h-[44px] rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors"
                 >
                   Pełne statystyki miesięczne
                 </button>
               </div>
 
               {/* Quick Offline / Install Card */}
-              <div className="bg-white border border-[#E2E7E4] rounded-2xl p-5 space-y-3">
-                <h2 className="font-display text-sm font-semibold text-[#111814]">
+              <div className="bg-surface border border-line rounded-2xl p-5 space-y-3">
+                <h2 className="font-display text-sm font-semibold text-ink">
                   Wersja mobilna na Androida
                 </h2>
-                <p className="text-xs text-[#526058] leading-relaxed">
+                <p className="text-xs text-muted leading-relaxed">
                   Wszystkie zeskanowane kody zapisują się lokalnie w pamięci urządzenia i są gotowe do pokazania przy kasie nawet bez zasięgu.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -600,7 +603,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('app')}
-                    className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-[#0D6E4F] hover:bg-[#EEF4F1] transition-colors whitespace-nowrap"
+                    className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-brand-ink hover:bg-brand-soft transition-colors whitespace-nowrap"
                   >
                     Instrukcja i eksport
                   </button>
@@ -615,10 +618,10 @@ export default function App() {
           <div className="max-w-2xl mx-auto space-y-5">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h1 className="font-display text-2xl font-bold text-[#111814]">
+                <h1 className="font-display text-2xl font-bold text-ink">
                   Skanuj kupon z automatu
                 </h1>
-                <p className="text-sm text-[#526058] mt-0.5">
+                <p className="text-sm text-muted mt-0.5">
                   Skieruj aparat na kod kreskowy z butelkomatu lub wybierz zdjęcie kuponu.
                 </p>
               </div>
@@ -629,8 +632,8 @@ export default function App() {
               onDetected={handleBarcodeDetected}
             />
 
-            <div className="bg-white border border-[#E2E7E4] rounded-2xl p-4 text-xs text-[#526058] leading-relaxed">
-              <p className="font-semibold text-[#111814] mb-1">Jak działa rozpoznawanie kwot?</p>
+            <div className="bg-surface border border-line rounded-2xl p-4 text-xs text-muted leading-relaxed">
+              <p className="font-semibold text-ink mb-1">Jak działa rozpoznawanie kwot?</p>
               <p>
                 Aplikacja odczytuje kody EAN-13, EAN-8, CODE-128 i QR. Dla standardowych kodów kaucyjnych zaczynających się od 20–29 automatycznie wylicza kwotę zwrotu z kodu, a następnie pozwala jednym dotknięciem potwierdzić sklep i zapisać kupon.
               </p>
@@ -642,10 +645,10 @@ export default function App() {
         {activeTab === 'stats' && (
           <div className="space-y-4">
             <div>
-              <h1 className="font-display text-2xl font-bold text-[#111814]">
+              <h1 className="font-display text-2xl font-bold text-ink">
                 Podsumowanie zwrotów
               </h1>
-              <p className="text-sm text-[#526058] mt-0.5">
+              <p className="text-sm text-muted mt-0.5">
                 Miesięczne zestawienie wszystkich zeskanowanych kuponów kaucyjnych.
               </p>
             </div>
@@ -668,10 +671,10 @@ export default function App() {
         {activeTab === 'app' && (
           <div className="space-y-4">
             <div>
-              <h1 className="font-display text-2xl font-bold text-[#111814]">
+              <h1 className="font-display text-2xl font-bold text-ink">
                 Aplikacja i kopia danych
               </h1>
-              <p className="text-sm text-[#526058] mt-0.5">
+              <p className="text-sm text-muted mt-0.5">
                 Instalacja na ekranie głównym telefonu oraz eksport zapisanych kuponów.
               </p>
             </div>
@@ -679,6 +682,7 @@ export default function App() {
             <AppSettingsView
               vouchers={vouchers}
               reminders={reminders}
+              theme={theme}
               onImportJSON={importVouchersFromJSON}
               onLoadSamples={() => {
                 const ok = loadSampleVouchers();
@@ -695,12 +699,12 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Fixed Bottom Navigation Bar (64px + safe area) */}
+      {/* Mobile Fixed Bottom Navigation Bar (56px + safe area) */}
       <nav
         aria-label="Nawigacja dolna"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E7E4] pb-safe"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-md border-t border-line pb-safe"
       >
-        <div className="grid grid-cols-4 items-center h-16 max-w-lg mx-auto">
+        <div className="grid grid-cols-4 items-center h-14 max-w-lg mx-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -710,7 +714,7 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 className={`flex flex-col items-center justify-center min-h-[48px] transition-colors ${
-                  active ? 'text-[#0D6E4F]' : 'text-[#5C6B63]'
+                  active ? 'text-brand-ink' : 'text-muted'
                 }`}
               >
                 <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.4 : 1.9} />
@@ -761,7 +765,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-[calc(5rem+var(--inset-bottom))] lg:bottom-6 right-4 left-4 sm:left-auto sm:max-w-sm z-50 bg-[#111814] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-3"
+          className="fixed bottom-[calc(4.5rem+var(--inset-bottom))] lg:bottom-6 right-4 left-4 sm:left-auto sm:max-w-sm z-50 bg-inverse text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-3"
         >
           <span className="flex-1">{toast.message}</span>
           {toast.onUndo && (

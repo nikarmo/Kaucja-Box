@@ -79,23 +79,35 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
     }
   }
 
-  // 3. Standard European/Polish RVM EAN-13 voucher format (prefixes 20..29)
+  // 3. Polish Lidl / RVM Systems long CODE-128 coupon format (18–20 digits starting with 20)
+  // Real example: 2001179100019000005 -> prefix 20 + store 01179 + seq 100019 + grosze 000005 (= 0,05 zł)
+  if (/^20\d{16,18}$/.test(code)) {
+    const grosze6 = Number.parseInt(code.slice(-6), 10);
+    if (!result.detectedStore) {
+      result.detectedStore = 'Lidl';
+    }
+    if (grosze6 >= 5 && grosze6 <= 50000 && grosze6 % 5 === 0) {
+      result.detectedAmount = grosze6 / 100;
+      result.detectedHint = 'Rozpoznano kupon RVM Systems (Lidl) i kwotę z kodu';
+      return result;
+    }
+  }
+
+  // 4. Standard European/Polish RVM EAN-13 voucher format (prefixes 20..29)
   // Typical Tomra / Envipco / RVM Systems layout: PP SSSS AAAAA C
   // Digits 7..11 (index 7..12) encode value in grosze (1/100 PLN), e.g., 00450 => 4.50 zł
   if (/^2[0-9]\d{11}$/.test(code)) {
     const grosze5 = Number.parseInt(code.slice(7, 12), 10);
     const grosze4 = Number.parseInt(code.slice(8, 12), 10);
 
-    // Prefer 5-digit grosze if realistic deposit refund (0.50 zł .. 200.00 zł and multiple of 10 gr)
-    if (grosze5 >= 50 && grosze5 <= 20000 && grosze5 % 10 === 0) {
+    if (grosze5 >= 5 && grosze5 <= 50000 && grosze5 % 5 === 0) {
       result.detectedAmount = grosze5 / 100;
       result.detectedHint = 'Kwota odczytana z kodu EAN-13 automatu';
-    } else if (grosze4 >= 50 && grosze4 <= 9950 && grosze4 % 10 === 0) {
+    } else if (grosze4 >= 5 && grosze4 <= 9995 && grosze4 % 5 === 0) {
       result.detectedAmount = grosze4 / 100;
       result.detectedHint = 'Kwota oszacowana z kodu EAN-13';
     }
 
-    // Common demo/network prefixes for Polish retail RVM pilots
     const prefix4 = code.slice(0, 4);
     if (!result.detectedStore) {
       if (prefix4 === '2910') result.detectedStore = 'Lidl';

@@ -25,13 +25,14 @@ export const BarcodeCanvas: React.FC<BarcodeCanvasProps> = ({
     const cleanCode = code.trim();
     const isEan13 = /^\d{13}$/.test(cleanCode);
     const isEan8 = /^\d{8}$/.test(cleanCode);
+    const adaptiveWidth = cleanCode.length >= 18 ? Math.min(width, 1.45) : cleanCode.length >= 14 ? Math.min(width, 1.7) : width;
 
     const commonOpts = {
-      width,
+      width: adaptiveWidth,
       height,
       displayValue,
       font: 'JetBrains Mono, monospace',
-      fontSize: 15,
+      fontSize: cleanCode.length >= 18 ? 13 : 15,
       textMargin: 8,
       margin: 12,
       background: '#FFFFFF',

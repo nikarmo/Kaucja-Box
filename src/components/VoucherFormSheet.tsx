@@ -83,8 +83,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           : ''
       );
       setBottlesInput(
-        initialScan.detectedAmount !== undefined
+        initialScan.detectedAmount !== undefined && initialScan.detectedAmount >= 0.5
           ? String(Math.round(initialScan.detectedAmount / 0.5))
+          : initialScan.detectedAmount !== undefined && initialScan.detectedAmount > 0
+          ? String(Math.round(initialScan.detectedAmount / 0.05))
           : ''
       );
       setNote('');
@@ -220,9 +222,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
             <div className="mt-2.5 flex flex-wrap gap-2">
               {[
+                { label: '+0,05 zł', val: 0.05 },
                 { label: '+0,50 zł', val: 0.5 },
                 { label: '+1,00 zł', val: 1.0 },
-                { label: '+2,50 zł', val: 2.5 },
                 { label: '+5,00 zł', val: 5.0 },
               ].map((btn) => (
                 <button

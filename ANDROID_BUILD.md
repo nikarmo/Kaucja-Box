@@ -1,13 +1,16 @@
 # Budowanie i aktualizacja pliku APK (GitHub Actions)
 
-Aby móc **aktualizować KaucjaBox na telefonie bez jej odinstalowywania** (i bez utraty zapisanych kuponów w pamięci urządzenia), każda kolejna wersja APK musi spełniać trzy warunki:
-1. Stałe `applicationId` (`pl.kauciabox.app` — ustawione w `capacitor.config.ts`).
-2. Rosnący `versionCode` (`100 + GITHUB_RUN_NUMBER` — ustawiany automatycznie przy każdym buildzie).
-3. Ten sam klucz podpisujący (**Keystore**) zapisany w sekretach GitHuba.
+KaucjaBox spełnia wszystkie 3 warunki aktualizacji **in-place** (instalacja nowej wersji na już zainstalowaną bez usuwania aplikacji i utraty kuponów):
 
-## Jednorazowa konfiguracja klucza podpisywania (5 minut)
+1. **Stałe `applicationId`**: `pl.kauciabox.app` (`capacitor.config.ts`).
+2. **Stały klucz podpisu**:
+   - **Działa od razu bez konfiguracji sekretów (`-debug.apk`)**: w repozytorium znajduje się stały klucz `scripts/debug-keystore.b64` (`alias: androiddebugkey`, `hasło: android`), który w CI jest kopiowany do `android/app/debug-keystore.b64` i dekodowany przez Gradle do katalogu tymczasowego.
+   - **Opcjonalnie własny klucz release (`-release.apk`)**: po dodaniu 4 sekretów w GitHubie workflow automatycznie przełączy się na podpisywany wariant `release` (tymczasowy plik `release.keystore` jest usuwany w kroku `if: always()`).
+3. **Automatycznie rosnący `versionCode`**: `100 + GITHUB_RUN_NUMBER` podmieniany przed `./gradlew assemble*`.
 
-### 1. Wygeneruj własny plik Keystore (raz i zachowaj jego kopię zapasową!)
+## Opcjonalna konfiguracja własnego klucza release (GitHub Secrets)
+
+### 1. Wygeneruj plik Keystore
 
 ```bash
 keytool -genkeypair -v \
@@ -18,30 +21,24 @@ keytool -genkeypair -v \
 
 ### 2. Zakoduj plik Keystore do Base64
 
-- **Linux / macOS**:
-  ```bash
-  base64 -w 0 kauciabox-release.jks
-  ```
-  *(na macOS: `base64 -i kauciabox-release.jks | tr -d '\n'`)*
-- **Windows (PowerShell)**:
-  ```powershell
-  [Convert]::ToBase64String([IO.File]::ReadAllBytes("kauciabox-release.jks")) | Set-Clipboard
-  ```
+- **Linux**: `base64 -w 0 kauciabox-release.jks`
+- **macOS**: `base64 -i kauciabox-release.jks | tr -d '\n'`
+- **Windows (PowerShell)**: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("kauciabox-release.jks")) | Set-Clipboard`
 
 ### 3. Dodaj 4 sekrety w GitHubie
 
-Wejdź w repozytorium GitHub: **Settings → Secrets and variables → Actions → New repository secret** i dodaj:
+Wejdź w **Settings → Secrets and variables → Actions → New repository secret** i dodaj:
 
 | Nazwa sekretu | Wartość |
 | :--- | :--- |
-| `ANDROID_KEYSTORE_BASE64` | Ciąg Base64 wygenerowany w kroku 2 |
-| `ANDROID_KEYSTORE_PASSWORD` | Hasło do pliku keystore |
-| `ANDROID_KEY_ALIAS` | `kauciabox` (alias podany przy `keytool`) |
-| `ANDROID_KEY_PASSWORD` | Hasło do klucza (zwykle takie samo jak do keystore) |
+| `ANDROID_KEYSTORE_BASE64` | Ciąg Base64 pliku keystore |
+| `ANDROID_KEYSTORE_PASSWORD` | Hasło do keystore |
+| `ANDROID_KEY_ALIAS` | `kauciabox` |
+| `ANDROID_KEY_PASSWORD` | Hasło do klucza |
 
-> **Ważne:** Nie wrzucaj pliku `kauciabox-release.jks` do repozytorium (jest na liście `.gitignore`). Jeśli wcześniej zainstalowałeś wersję `-debug.apk`, odinstaluj ją **raz** przed pierwszą instalacją podpisanej wersji `-release.apk` (wcześniej zrób kopię kuponów przez **Aplikacja → Kopia JSON**). Każda kolejna wersja `-release.apk` będzie się już instalować jako zwykła aktualizacja.
+> **Ważne przy zmianie klucza:** Jeśli przechodzisz z wersji podpisanej kluczem debug (lub losowym starym kluczem) na własny klucz release, odinstaluj poprzednią wersję **jeden, ostatni raz** (wcześniej zapisz kopię kuponów przez **Aplikacja → Kopia JSON**). Każda kolejna aktualizacja tym samym kluczem zainstaluje się już bez utraty danych.
 
-## Wydawanie nowej wersji (SemVer)
+## Schemat wersjonowania (SemVer + numer builda)
 
-- **Push na `main` / `master` lub ręczne uruchomienie**: buduje artefakt `KaucjaBox-android-v1.0.0-b<nr>` z plikiem `KaucjaBox-v1.0.0-b<nr>-release.apk` (`versionName: 1.0.0+b<nr>`, `versionCode: 100+<nr>`).
-- **Tag wersji (np. `git tag v1.1.0 && git push origin v1.1.0`)**: buduje `KaucjaBox-v1.1.0-release.apk` i automatycznie tworzy **GitHub Release** z podpiętym plikiem APK gotowym do pobrania prosto na telefon.
+- **Push na `main` / `master`, PR lub `workflow_dispatch`**: wersja bazowa z `package.json`, `versionName = <MAJOR.MINOR.PATCH>+b<RUN_NUM>`, artefakt `KaucjaBox-android-v<wersja>-b<RUN_NUM>`, plik `KaucjaBox-v<wersja>-b<RUN_NUM>-debug.apk` (lub `-release.apk`).
+- **Tag `v*` (np. `v1.1.0`)**: `versionName = 1.1.0`, plik `KaucjaBox-v1.1.0-release.apk` (lub `-debug.apk`) automatycznie podpinany pod **GitHub Release**.

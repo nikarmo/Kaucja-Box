@@ -80,7 +80,7 @@ jobs:
       - name: Skonfiguruj cache Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Sprawdź i zdekoduj klucz podpisywania APK (Keystore)
+      - name: Sprawdź i zdekoduj klucz podpisywania release (opcjonalny Keystore z Secrets)
         id: signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -89,17 +89,17 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
-            KEYSTORE_FILE="${RUNNER_TEMP}/kauciabox-release.jks"
+            KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KEYSTORE_FILE"
             echo "has_keystore=true" >> "$GITHUB_OUTPUT"
             echo "keystore_path=${KEYSTORE_FILE}" >> "$GITHUB_OUTPUT"
             echo "apk_variant=release" >> "$GITHUB_OUTPUT"
-            echo "Podpisywanie release aktywne — APK będzie wspierał aktualizacje bez odinstalowywania."
+            echo "Podpisywanie release aktywne — APK podpisany stałym kluczem z GitHub Secrets."
           else
             echo "has_keystore=false" >> "$GITHUB_OUTPUT"
             echo "keystore_path=" >> "$GITHUB_OUTPUT"
             echo "apk_variant=debug" >> "$GITHUB_OUTPUT"
-            echo "::warning title=Brak klucza podpisywania (Keystore)::Nie skonfigurowano 4 sekretów ANDROID_KEYSTORE_* — zbudowano wersję debug. Aby móc aktualizować aplikację bez jej odinstalowywania i utraty kuponów, dodaj sekrety opisane w ANDROID_BUILD.md."
+            echo "Brak sekretów ANDROID_KEYSTORE_* — buduję APK debug podpisany stałym scripts/debug-keystore.b64 (aktualizacja in-place działa od razu)."
           fi
 
       - name: Przygotuj projekt Android (Capacitor + uprawnienia + ikony + wersja)
@@ -124,7 +124,7 @@ jobs:
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
 
-      - name: Zbuduj plik APK
+      - name: Zbuduj plik APK i zweryfikuj podpis
         id: build_apk
         env:
           ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
@@ -162,6 +162,10 @@ jobs:
 
           echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
           echo "apk_name=$(basename "$OUT_APK")" >> "$GITHUB_OUTPUT"
+
+      - name: Usuń tymczasowy plik release.keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.keystore"
 
       - name: Udostępnij artefakt APK w GitHub Actions
         uses: actions/upload-artifact@v4

@@ -30,6 +30,7 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: '24'
+          cache: npm
 
       - name: Skonfiguruj GitHub Pages
         id: pages
@@ -63,7 +64,12 @@ jobs:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
 
       - name: Zainstaluj zależności npm
-        run: npm install --no-audit --no-fund --legacy-peer-deps
+        run: npm ci --no-audit --no-fund
+
+      - name: Sprawdź typy i uruchom testy
+        run: |
+          npm run lint
+          npm test
 
       - name: Zbuduj PWA (Vite + Service Worker)
         env:

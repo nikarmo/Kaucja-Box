@@ -21,27 +21,6 @@
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
-/* Override html5-qrcode default inline elements so video fits cleanly inside our custom viewfinder */
-#kaucja-qr-reader {
-  border: none !important;
-  background: transparent !important;
-}
-
-#kaucja-qr-reader video {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  border-radius: 1rem;
-}
-
-#kaucja-qr-reader__scan_region {
-  min-height: 240px !important;
-}
-
-#kaucja-qr-reader__dashboard {
-  display: none !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

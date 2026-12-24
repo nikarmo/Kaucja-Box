@@ -17,12 +17,8 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.3",
-    "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
-    "dotenv": "^17.2.3",
-    "express": "^4.21.2",
-    "html5-qrcode": "^2.3.9",
     "jsbarcode": "^3.12.3",
     "lucide-react": "^0.546.0",
     "qrcode": "^1.5.4",
@@ -34,7 +30,6 @@
     "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
-    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",

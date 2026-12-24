@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { parseReceiptOcrText } from './receiptOcr';
+
+const parse = (...lines: string[]) => {
+  const { rawText: _raw, ...fields } = parseReceiptOcrText(lines.join('\n'));
+  return fields;
+};
+
+describe('parseReceiptOcrText', () => {
+  it('reads store, total, item count and expiry', () => {
+    expect(
+      parse(
+        'BIEDRONKA',
+        '2 x Butelka PET 0,50 1,00',
+        '3 x Puszka 0,50 1,50',
+        'SUMA PLN 2,50',
+        'Do wykorzystania do dnia: 2027-04-16'
+      )
+    ).toEqual({ store: 'Biedronka', bottlesCount: 5, amount: 2.5, expiryDate: '2027-04-16' });
+  });
+
+  it('reads a Polish date and a total printed below its label', () => {
+    expect(parse('Netto', 'SUMA:', '7,00', 'Ważny do 16.04.2027')).toEqual({
+      store: 'Netto',
+      amount: 7,
+      expiryDate: '2027-04-16',
+    });
+  });
+
+  it('understands "zł" misread by OCR', () => {
+    expect(parse('Lidl', 'SUMA 5.0021').amount).toBe(5);
+  });
+
+  it('adds up items when there is no total', () => {
+    expect(parse('10 x Puszka 0,50', '1 x Butelka 1,00')).toEqual({ bottlesCount: 11, amount: 6 });
+  });
+
+  it('ignores amounts in the terms and conditions', () => {
+    expect(parse('Kaufland', 'Regulamin: zakupy za 20,00')).toEqual({ store: 'Kaufland' });
+  });
+
+  it('returns nothing for unreadable text', () => {
+    expect(parse('~~ ;; ||')).toEqual({});
+    expect(parse('')).toEqual({});
+  });
+});

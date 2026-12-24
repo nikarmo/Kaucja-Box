@@ -3,12 +3,10 @@
 KaucjaBox spełnia wszystkie 3 warunki aktualizacji **in-place** (instalacja nowej wersji na już zainstalowaną bez usuwania aplikacji i utraty kuponów):
 
 1. **Stałe `applicationId`**: `pl.kauciabox.app` (`capacitor.config.ts`).
-2. **Stały klucz podpisu**:
-   - **Działa od razu bez konfiguracji sekretów (`-debug.apk`)**: w repozytorium znajduje się stały klucz `scripts/debug-keystore.b64` (`alias: androiddebugkey`, `hasło: android`), który w CI jest kopiowany do `android/app/debug-keystore.b64` i dekodowany przez Gradle do katalogu tymczasowego.
-   - **Opcjonalnie własny klucz release (`-release.apk`)**: po dodaniu 4 sekretów w GitHubie workflow automatycznie przełączy się na podpisywany wariant `release` (tymczasowy plik `release.keystore` jest usuwany w kroku `if: always()`).
+2. **Stały klucz podpisu**: własny klucz release z GitHub Secrets (konfiguracja niżej). Klucza nie ma w repozytorium. Bez sekretów powstaje tylko APK `-test.apk` z jednorazowym kluczem, który **nie zaktualizuje** zainstalowanej aplikacji, a build z tagu `v*` kończy się błędem.
 3. **Automatycznie rosnący `versionCode`**: `100 + GITHUB_RUN_NUMBER` podmieniany przed `./gradlew assemble*`.
 
-## Opcjonalna konfiguracja własnego klucza release (GitHub Secrets)
+## Konfiguracja klucza release (GitHub Secrets)
 
 ### 1. Wygeneruj plik Keystore
 
@@ -36,9 +34,18 @@ Wejdź w **Settings → Secrets and variables → Actions → New repository sec
 | `ANDROID_KEY_ALIAS` | `kauciabox` |
 | `ANDROID_KEY_PASSWORD` | Hasło do klucza |
 
-> **Ważne przy zmianie klucza:** Jeśli przechodzisz z wersji podpisanej kluczem debug (lub losowym starym kluczem) na własny klucz release, odinstaluj poprzednią wersję **jeden, ostatni raz** (wcześniej zapisz kopię kuponów przez **Aplikacja → Kopia JSON**, wybierając np. Dysk Google, i sprawdź, czy plik tam jest). Każda kolejna aktualizacja tym samym kluczem zainstaluje się już bez utraty danych.
+Zachowaj plik `.jks` i hasła także poza GitHubem (np. w menedżerze haseł). Po ich utracie nie da się już aktualizować zainstalowanej aplikacji.
+
+## Przejście ze starego klucza debug (jednorazowo)
+
+Buildy do `b13` oraz przejściowy build z commita `d95d5bf` są podpisane kluczem, który był publicznie w repozytorium. Android nie pozwala zmienić klucza przy aktualizacji, dlatego:
+
+1. Zainstaluj na starej wersji **build przejściowy** (ten sam stary klucz, kupony zostają). Wcześniejsze wersje nie eksportują plików na Androidzie.
+2. Zrób **Aplikacja → Kopia JSON** i sprawdź, czy plik da się otworzyć poza aplikacją.
+3. Dopiero wtedy odinstaluj aplikację i zainstaluj `-release.apk`.
+4. Wczytaj kopię przez **Aplikacja → Import JSON**.
 
 ## Schemat wersjonowania (SemVer + numer builda)
 
-- **Push na `main` / `master`, PR lub `workflow_dispatch`**: wersja bazowa z `package.json`, `versionName = <MAJOR.MINOR.PATCH>+b<RUN_NUM>`, artefakt `KaucjaBox-android-v<wersja>-b<RUN_NUM>`, plik `KaucjaBox-v<wersja>-b<RUN_NUM>-debug.apk` (lub `-release.apk`).
-- **Tag `v*` (np. `v1.1.0`)**: `versionName = 1.1.0`, plik `KaucjaBox-v1.1.0-release.apk` (lub `-debug.apk`) automatycznie podpinany pod **GitHub Release**.
+- **Push na `main` / `master`, PR lub `workflow_dispatch`**: wersja bazowa z `package.json`, `versionName = <MAJOR.MINOR.PATCH>+b<RUN_NUM>`, artefakt `KaucjaBox-android-v<wersja>-b<RUN_NUM>`, plik `KaucjaBox-v<wersja>-b<RUN_NUM>-release.apk` (bez sekretów: `-test.apk`).
+- **Tag `v*` (np. `v1.1.0`)**: `versionName = 1.1.0`, plik `KaucjaBox-v1.1.0-release.apk` automatycznie podpinany pod **GitHub Release**.

@@ -29,6 +29,7 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: '24'
+          cache: npm
 
       - name: Oblicz wersję aplikacji (SemVer + numer builda)
         id: version
@@ -60,7 +61,12 @@ jobs:
           echo "Wersja: versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}, file=${FILE_VERSION}, is_tag=${IS_TAG}"
 
       - name: Zainstaluj zależności npm
-        run: npm install --no-audit --no-fund --legacy-peer-deps
+        run: npm ci --no-audit --no-fund
+
+      - name: Sprawdź typy i uruchom testy
+        run: |
+          npm run lint
+          npm test
 
       - name: Zbuduj frontend (Vite)
         env:
@@ -79,9 +85,10 @@ jobs:
       - name: Skonfiguruj cache Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Sprawdź i zdekoduj klucz podpisywania release (opcjonalny Keystore z Secrets)
+      - name: Sprawdź i zdekoduj klucz podpisywania release (Keystore z GitHub Secrets)
         id: signing
         env:
+          IS_TAG: ${{ steps.version.outputs.is_tag }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -94,11 +101,14 @@ jobs:
             echo "keystore_path=${KEYSTORE_FILE}" >> "$GITHUB_OUTPUT"
             echo "apk_variant=release" >> "$GITHUB_OUTPUT"
             echo "Podpisywanie release aktywne — APK podpisany stałym kluczem z GitHub Secrets."
+          elif [[ "$IS_TAG" == "true" ]]; then
+            echo "::error::Brak sekretów ANDROID_KEYSTORE_* — wydanie z tagu musi być podpisane własnym kluczem (patrz ANDROID_BUILD.md)."
+            exit 1
           else
             echo "has_keystore=false" >> "$GITHUB_OUTPUT"
             echo "keystore_path=" >> "$GITHUB_OUTPUT"
-            echo "apk_variant=debug" >> "$GITHUB_OUTPUT"
-            echo "Brak sekretów ANDROID_KEYSTORE_* — buduję APK debug podpisany stałym scripts/debug-keystore.b64 (aktualizacja in-place działa od razu)."
+            echo "apk_variant=test" >> "$GITHUB_OUTPUT"
+            echo "::warning::Brak sekretów ANDROID_KEYSTORE_* — buduję APK testowy z jednorazowym kluczem. Nie zaktualizuje on zainstalowanej aplikacji."
           fi
 
       - name: Przygotuj projekt Android (Capacitor + uprawnienia + ikony + wersja)
@@ -143,7 +153,7 @@ jobs:
           else
             (cd android && ./gradlew assembleDebug --no-daemon)
             SRC_APK="android/app/build/outputs/apk/debug/app-debug.apk"
-            OUT_APK="release-artifacts/KaucjaBox-${FILE_VERSION}-debug.apk"
+            OUT_APK="release-artifacts/KaucjaBox-${FILE_VERSION}-test.apk"
           fi
 
           if [ ! -f "$SRC_APK" ]; then

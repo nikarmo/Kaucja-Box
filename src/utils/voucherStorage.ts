@@ -1,9 +1,9 @@
 import type { Voucher } from '../types/voucher';
 import { calculateExpiryDate } from './voucherParser';
 
-export const STORAGE_KEY = 'kauciabox_vouchers_v1';
+export const STORAGE_KEY = 'kaucjusz_vouchers_v1';
 /** Unreadable data is copied to `<prefix><timestamp>` before it can be overwritten. */
-export const DAMAGED_PREFIX = 'kauciabox_vouchers_damaged_';
+export const DAMAGED_PREFIX = 'kaucjusz_vouchers_damaged_';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 

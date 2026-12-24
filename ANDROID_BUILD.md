@@ -2,7 +2,7 @@
 
 Kaucjusz spełnia wszystkie 3 warunki aktualizacji **in-place** (instalacja nowej wersji na już zainstalowaną bez usuwania aplikacji i utraty kuponów):
 
-1. **Stałe `applicationId`**: `pl.kauciabox.app` (`capacitor.config.ts`).
+1. **Stałe `applicationId`**: `pl.kaucjusz.app` (`capacitor.config.ts`).
 2. **Stały klucz podpisu**:
    - **Bez sekretów (`-debug.apk`)**: stały klucz `scripts/debug-keystore.b64`. Jest publiczny, więc każdy może nim podpisać fałszywą wersję. Używaj takiego APK tylko sam i pobieraj go wyłącznie z tego repozytorium.
    - **Z sekretami (`-release.apk`)**: własny klucz z GitHub Secrets (konfiguracja niżej), wymagany przed udostępnieniem aplikacji innym. Build z tagu `v*` bez sekretów kończy się błędem.
@@ -46,6 +46,8 @@ Android nie pozwala zmienić klucza przy aktualizacji, dlatego:
 2. Zrób **Aplikacja → Kopia JSON** i sprawdź, czy plik da się otworzyć poza aplikacją.
 3. Dopiero wtedy odinstaluj aplikację i zainstaluj `-release.apk`.
 4. Wczytaj kopię przez **Aplikacja → Import JSON**.
+
+Buildy do `b30` miały `applicationId` `pl.kauciabox.app`. Nowsze instalują się obok nich jako osobna aplikacja, a kupony przenosi się przez **Kopia JSON** i **Import JSON**.
 
 Buildy `b15` i `b16` (`-test.apk`) miały jednorazowe klucze. Ich też nie da się zaktualizować bez odinstalowania.
 

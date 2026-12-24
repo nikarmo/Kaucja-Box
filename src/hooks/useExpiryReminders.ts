@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Voucher } from '../types/voucher';
 import { planReminders } from '../utils/expiryReminders';
 
-const SETTING_KEY = 'kauciabox_reminders_v1';
+const SETTING_KEY = 'kaucjusz_reminders_v1';
 
 type Setting = 'on' | 'off' | null;
 

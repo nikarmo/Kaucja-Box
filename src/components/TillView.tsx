@@ -22,8 +22,8 @@ export const TillView: React.FC<TillViewProps> = ({ voucher, onClose, onRedeem }
       aria-label={`Kod do kasy: ${voucher.store}`}
       className="fixed inset-0 z-50 bg-white text-[#111814] flex flex-col"
       style={{
-        paddingTop: 'env(safe-area-inset-top)',
-        paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
+        paddingTop: 'var(--inset-top)',
+        paddingBottom: 'max(1rem, var(--inset-bottom))',
       }}
     >
       <div className="flex items-center justify-between gap-3 pl-5 pr-3 py-3">

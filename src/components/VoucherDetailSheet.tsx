@@ -53,7 +53,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
       aria-modal="true"
       aria-labelledby="voucher-detail-title"
     >
-      <div className="w-full sm:max-w-md max-h-[92vh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full sm:max-w-md sheet-safe bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         <div className="sm:hidden pt-3 pb-1 flex justify-center">
           <div className="w-10 h-1.5 rounded-full bg-[#D5DDD8]" />
         </div>

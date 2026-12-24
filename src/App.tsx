@@ -181,7 +181,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8F7] text-[#111814]">
       {/* Desktop Top Navigation Bar (Strict 3-Zone Contract) */}
-      <header className="hidden lg:block sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#E2E7E4]">
+      <header className="hidden lg:block pt-safe sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#E2E7E4]">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
@@ -225,32 +225,34 @@ export default function App() {
       </header>
 
       {/* Mobile Compact Sticky Top Bar (52px) */}
-      <header className="lg:hidden sticky top-0 z-30 h-[52px] px-4 bg-white/90 backdrop-blur-md border-b border-[#E2E7E4] flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab('vouchers')}
-          className="font-display text-lg font-bold tracking-tight text-[#111814] whitespace-nowrap shrink-0"
-        >
-          KaucjaBox
-        </button>
+      <header className="lg:hidden pt-safe sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#E2E7E4]">
+        <div className="h-[52px] px-4 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('vouchers')}
+            className="font-display text-lg font-bold tracking-tight text-[#111814] whitespace-nowrap shrink-0"
+          >
+            KaucjaBox
+          </button>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <PWAInstallButton compact />
-          {activeTab !== 'scanner' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('scanner')}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0D6E4F] text-white text-xs font-semibold hover:bg-[#09573E] transition-colors whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>Skanuj</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton compact />
+            {activeTab !== 'scanner' && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('scanner')}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0D6E4F] text-white text-xs font-semibold hover:bg-[#09573E] transition-colors whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>Skanuj</span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-24 lg:py-8">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(6rem+var(--inset-bottom))] lg:py-8">
         {/* TAB 1: KUPONY (Main Voucher Ledger + Monthly Summary) */}
         {activeTab === 'vouchers' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -759,7 +761,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto sm:max-w-sm z-50 bg-[#111814] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-3"
+          className="fixed bottom-[calc(5rem+var(--inset-bottom))] lg:bottom-6 right-4 left-4 sm:left-auto sm:max-w-sm z-50 bg-[#111814] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-3"
         >
           <span className="flex-1">{toast.message}</span>
           {toast.onUndo && (

@@ -17,8 +17,24 @@
   }
 }
 
+:root {
+  /* Space covered by the system status bar and navigation buttons */
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: var(--inset-top);
+}
+
 .pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.5rem, var(--inset-bottom));
+}
+
+/* Bottom sheet that stays clear of both system bars */
+.sheet-safe {
+  max-height: min(92dvh, calc(100dvh - var(--inset-top) - 0.5rem));
+  padding-bottom: var(--inset-bottom);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -286,7 +286,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
         className="hidden"
       />
 
-      <div className="w-full sm:max-w-lg max-h-[92vh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full sm:max-w-lg sheet-safe bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Grab handle on mobile */}
         <div className="sm:hidden pt-3 pb-1 flex justify-center">
           <div className="w-10 h-1.5 rounded-full bg-[#D5DDD8]" />

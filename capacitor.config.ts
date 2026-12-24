@@ -9,6 +9,14 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
   },
+  plugins: {
+    SystemBars: {
+      // Aplikacja ma zawsze jasne tło, więc ikony systemowe muszą być ciemne
+      // także przy włączonym trybie ciemnym telefonu.
+      style: 'LIGHT',
+      initialViewportFitValueHint: 'cover',
+    },
+  },
   android: {
     allowMixedContent: false,
   },

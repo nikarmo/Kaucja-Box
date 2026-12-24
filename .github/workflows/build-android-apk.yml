@@ -60,7 +60,7 @@ jobs:
           echo "Wersja: versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}, file=${FILE_VERSION}, is_tag=${IS_TAG}"
 
       - name: Zainstaluj zależności npm
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --legacy-peer-deps
 
       - name: Zbuduj frontend (Vite)
         env:

@@ -8,7 +8,7 @@ import {
   type ThemeSetting,
 } from '../utils/theme';
 
-const THEME_COLORS: Record<Theme, string> = { light: '#0D6E4F', dark: '#18201C' };
+const THEME_COLORS: Record<Theme, string> = { light: '#0D6E4F', dark: '#1A1D20' };
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
 function readSetting(): ThemeSetting {

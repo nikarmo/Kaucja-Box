@@ -31,6 +31,12 @@ export interface ParsedBarcodeResult {
   detectedHint?: string;
   receiptImageBlob?: Blob;
   receiptRotationDeg?: number;
+  pendingOcrPromise?: Promise<{
+    store?: string;
+    amount?: number;
+    bottlesCount?: number;
+    rawText: string;
+  }>;
 }
 
 export interface MonthSummary {

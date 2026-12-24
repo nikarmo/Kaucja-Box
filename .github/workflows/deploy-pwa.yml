@@ -1,0 +1,92 @@
+name: Deploy PWA (GitHub Pages)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-pwa:
+    name: Build PWA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobierz kod z repozytorium
+        uses: actions/checkout@v5
+
+      - name: Skonfiguruj Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Skonfiguruj GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Oblicz wersję PWA
+        id: version
+        run: |
+          RUN_NUM="${GITHUB_RUN_NUMBER:-1}"
+          BUILD_DATE="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            IS_TAG="true"
+            BASE_VERSION="${GITHUB_REF#refs/tags/v}"
+          else
+            IS_TAG="false"
+            BASE_VERSION="$(node -p "require('./package.json').version || '1.0.0'")"
+          fi
+
+          BASE_PATH="${PAGES_BASE_PATH:-/}"
+          if [[ "$BASE_PATH" != */ ]]; then
+            BASE_PATH="${BASE_PATH}/"
+          fi
+
+          echo "is_tag=${IS_TAG}" >> "$GITHUB_OUTPUT"
+          echo "base_version=${BASE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "run_num=${RUN_NUM}" >> "$GITHUB_OUTPUT"
+          echo "build_date=${BUILD_DATE}" >> "$GITHUB_OUTPUT"
+          echo "base_path=${BASE_PATH}" >> "$GITHUB_OUTPUT"
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+
+      - name: Zainstaluj zależności npm
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Zbuduj PWA (Vite + Service Worker)
+        env:
+          VITE_BASE_PATH: ${{ steps.version.outputs.base_path }}
+          VITE_APP_VERSION: ${{ steps.version.outputs.base_version }}
+          VITE_APP_BUILD: ${{ steps.version.outputs.run_num }}
+          VITE_APP_BUILD_DATE: ${{ steps.version.outputs.build_date }}
+          VITE_APP_IS_TAG: ${{ steps.version.outputs.is_tag }}
+        run: npm run build
+
+      - name: Prześlij artefakt GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy-pwa:
+    name: Deploy to GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build-pwa
+    steps:
+      - name: Opublikuj PWA na GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

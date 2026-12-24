@@ -69,11 +69,18 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     }
   };
 
-  const runReceiptOcr = async (blob: Blob, forceOverwrite = false, rotationDeg?: number) => {
+  const runReceiptOcr = async (
+    blob: Blob,
+    forceOverwrite = false,
+    rotationDeg?: number,
+    existingPromise?: ParsedBarcodeResult['pendingOcrPromise']
+  ) => {
     setOcrBusy(true);
     setOcrStatus('Odczytywanie sklepu i kwoty ze zdjęcia...');
     try {
-      const res = await extractReceiptDataFromBlob(blob, rotationDeg);
+      const res = existingPromise
+        ? await existingPromise
+        : await extractReceiptDataFromBlob(blob, rotationDeg);
       const foundParts: string[] = [];
 
       if (res.store && (forceOverwrite || !userTouchedStoreRef.current)) {
@@ -145,9 +152,15 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       setNote('');
       setDateInput(toDateTimeLocalValue(new Date().toISOString()));
 
-      // Automatically extract store & amount via offline OCR when a photo/frame is available
-      if (initialScan.receiptImageBlob) {
-        void runReceiptOcr(initialScan.receiptImageBlob, false, initialScan.receiptRotationDeg);
+      // Automatically extract store & amount via offline OCR when either is still missing
+      const needsOcr = !initialScan.detectedStore || initialScan.detectedAmount === undefined;
+      if (initialScan.receiptImageBlob && needsOcr) {
+        void runReceiptOcr(
+          initialScan.receiptImageBlob,
+          false,
+          initialScan.receiptRotationDeg,
+          initialScan.pendingOcrPromise
+        );
       }
     }
   }, [isOpen, initialScan, editingVoucher, defaultStore]);

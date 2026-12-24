@@ -112,19 +112,15 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
     }
   }
 
-  // 3c. Polish Biedronka (Jeronimo Martins) RVM CODE-128 voucher format (starting with 9826)
-  // Real example: 9826047464601176864875100509 (28 digits) -> Biedronka, 0050 groszy (= 0,50 zł) + Mod-10 check digit 9
-  if (/^9826\d{16,26}$/.test(code)) {
+  // 3c. Polish Biedronka (Jeronimo Martins) RVM CODE-128 voucher format (28 digits starting with 98 + GS1 Mod-10 check digit)
+  // Real examples:
+  // - 9826047464601176864875100509 (0,50 zł, check digit 9)
+  // - 9841472552221179751907300603 (6,00 zł, check digit 3)
+  // Note: Biedronka's 28-digit token is a central voucher ID (does not encode PLN amount in plaintext);
+  // the exact refund amount is extracted via receipt OCR.
+  if (/^98\d{26}$/.test(code) && hasValidGs1Mod10CheckDigit(code)) {
     if (!result.detectedStore) {
       result.detectedStore = 'Biedronka';
-    }
-    if (code.length === 28) {
-      const grosze4 = Number.parseInt(code.slice(-5, -1), 10);
-      if (grosze4 >= 5 && grosze4 <= 9995 && grosze4 % 5 === 0) {
-        result.detectedAmount = grosze4 / 100;
-        result.detectedHint = 'Rozpoznano kupon kaucyjny (Biedronka) i kwotę z kodu';
-        return result;
-      }
     }
     result.detectedHint = 'Rozpoznano kupon kaucyjny (Biedronka)';
     return result;
@@ -156,6 +152,18 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
   }
 
   return result;
+}
+
+export function hasValidGs1Mod10CheckDigit(digits: string): boolean {
+  if (!/^\d{8,}$/.test(digits)) return false;
+  const payload = digits.slice(0, -1);
+  const expected = Number(digits[digits.length - 1]);
+  let sum = 0;
+  for (let i = 0; i < payload.length; i++) {
+    const weight = (payload.length - 1 - i) % 2 === 0 ? 3 : 1;
+    sum += Number(payload[i]) * weight;
+  }
+  return (10 - (sum % 10)) % 10 === expected;
 }
 
 export function computeEan13CheckDigit(first12: string): string {

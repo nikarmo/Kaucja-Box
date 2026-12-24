@@ -13,10 +13,10 @@ const STORE_OCR_PATTERNS: Array<{ name: string; patterns: RegExp[] }> = [
   {
     name: 'Biedronka',
     patterns: [
-      /biedronk/i,
+      /b[ie]{1,2}dronk/i,
       /jeronimo/i,
       /martins/i,
-      /kostrzyn/i,
+      /kost[rz][iy]n/i,
       /[zż]niwna/i,
       /7791011327/,
       /biedronka\.pl/i,
@@ -41,12 +41,34 @@ let workerPromise: Promise<Worker> | null = null;
 
 async function getOcrWorker(): Promise<Worker> {
   if (!workerPromise) {
-    workerPromise = createWorker('eng').catch((err) => {
-      workerPromise = null;
-      throw err;
-    });
+    workerPromise = createWorker('eng')
+      .then(async (worker) => {
+        try {
+          await worker.setParameters({
+            user_defined_dpi: '150',
+          });
+        } catch {
+          // Ignore optional parameter failure
+        }
+        return worker;
+      })
+      .catch((err) => {
+        workerPromise = null;
+        throw err;
+      });
   }
   return workerPromise;
+}
+
+/**
+ * Quietly initializes the offline Tesseract WASM worker in the background so
+ * receipt OCR runs with zero cold-start delay once the user snaps a photo.
+ */
+export function prewarmReceiptOcr(): void {
+  if (typeof window === 'undefined') return;
+  void getOcrWorker().catch(() => {
+    // Ignore prewarm failures (e.g., offline without cached tessdata yet)
+  });
 }
 
 function parsePlnNumber(raw: string): number | null {
@@ -56,12 +78,22 @@ function parsePlnNumber(raw: string): number | null {
   return Math.round(val * 100) / 100;
 }
 
+/**
+ * Normalizes common thermal-printer OCR artifacts where "zł" / "zl" glued directly after
+ * a decimal amount is misread as "21", "2!", "2l", "zt", "z1" (e.g., "5.0021" -> "5.00 zł").
+ */
+function normalizeCurrencyArtifacts(line: string): string {
+  return line
+    .replace(/(\d{1,3}[.,]\d{2})(?:2[1lI!łt]|z[1lI!łt]|zł|zl)(?=$|[^a-zA-Z0-9])/gi, '$1 zł ')
+    .replace(/(suma|razem|zwrot|kwota|pln)\s*[:;.]?\s*(\d{1,3}[.,]\d{2})/gi, '$1 $2');
+}
+
 export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
   const result: ReceiptOcrResult = { rawText };
   const cleanText = rawText.replace(/\r/g, '');
   const lines = cleanText
     .split('\n')
-    .map((l) => l.trim())
+    .map((l) => normalizeCurrencyArtifacts(l.trim()))
     .filter(Boolean);
 
   // 1. Detect store name
@@ -72,10 +104,12 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
     }
   }
 
-  // 2. Detect bottle/item count (e.g. "1x Butelka kaucja", "13 x Butelka plastikowa", "4x Puszka")
+  // 2. Detect bottle/item count (e.g. "1x Butelka kaucja", "10 x Puszka", "10 « Puszka")
   let bottlesSum = 0;
   for (const line of lines) {
-    const itemMatch = line.match(/\b(\d{1,3})\s*[x×]\s*(?:butelk|puszk|opakow|szkl|pet|kauc)/i);
+    const itemMatch = line.match(
+      /\b(\d{1,3})\s*[x×*«%]\s*(?:butelk|buicl|puszk|opakow|szkl|pet|kauc)/i
+    );
     if (itemMatch) {
       const n = Number.parseInt(itemMatch[1], 10);
       if (n > 0 && n <= 500) bottlesSum += n;
@@ -87,7 +121,9 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
 
   // 3. Detect refund amount (explicitly ignore T&C lines like "zakupy za 2 zł + wartość" or dates/NIPs)
   const isBoilerplateLine = (line: string) =>
-    /regulamin|wa[zż]ny|zakup|dni\s+od|www\.|nip|bdo|ul\.|tel\.|20\d{2}/i.test(line);
+    /regulamin|wa[zż]ny|zakup|dni\s+od|wykorzyst|wydruk|do\s*dnia|www\.|nip|bdo|ul\.|tel\.|20\d{2}/i.test(
+      line
+    );
 
   const amountRegex = /(?:^|[^\d])(\d{1,3}[.,]\d{2})(?=$|[^\d])/g;
 
@@ -119,15 +155,30 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
     }
   }
 
-  // Priority B: Deposit item lines ("1x Butelka kaucja 0.50", "1x Puszka 0.50", "Butelka plastikowa 0,05")
+  // Priority B: Deposit item lines ("10 x Puszka 0.50zl 5,00zl", "1x Butelka kaucja 0.50")
   const itemAmounts: number[] = [];
   for (const line of lines) {
     if (isBoilerplateLine(line)) continue;
-    if (/(?:butelk|puszk|kauc|opakow|pet|szkl)/i.test(line)) {
+    if (/(?:butelk|buicl|puszk|kauc|opakow|pet|szkl)/i.test(line)) {
       const matches = [...line.matchAll(amountRegex)];
-      if (matches.length > 0) {
+      if (matches.length >= 2) {
+        // Line has both unit price and subtotal (e.g. "0.50" and "5.00") -> take last (subtotal)
         const val = parsePlnNumber(matches[matches.length - 1][1]);
         if (val !== null) itemAmounts.push(val);
+      } else if (matches.length === 1) {
+        const val = parsePlnNumber(matches[0][1]);
+        if (val !== null) {
+          // If line has an explicit quantity multiplier and single unit price (e.g. "10 x Puszka 0.50"), multiply
+          const qtyMatch = line.match(
+            /\b(\d{1,3})\s*[x×*«%]\s*(?:butelk|buicl|puszk|opakow|szkl|pet|kauc)/i
+          );
+          const qty = qtyMatch ? Number.parseInt(qtyMatch[1], 10) : 1;
+          if (qty > 1 && qty <= 200 && (val === 0.5 || val === 1.0 || val === 0.05)) {
+            itemAmounts.push(Math.round(qty * val * 100) / 100);
+          } else {
+            itemAmounts.push(val);
+          }
+        }
       }
     }
   }
@@ -157,8 +208,90 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
 }
 
 /**
- * Prepares a deskewed, contrast-enhanced grayscale image (max 1500px) and runs
+ * Quickly locates the bright thermal receipt paper region to trim dark backgrounds
+ * (table, carpet, basket, hand). Eliminating textured background pixels makes
+ * Tesseract 2–3x faster and dramatically reduces OCR noise.
+ */
+function findReceiptPaperCrop(
+  img: ImageData
+): { x: number; y: number; w: number; h: number } | null {
+  const { width, height, data } = img;
+  if (width < 120 || height < 120) return null;
+
+  const step = 4;
+  const cols = Math.floor(width / step);
+  const rows = Math.floor(height / step);
+  const colBright = new Uint16Array(cols);
+  const rowBright = new Uint16Array(rows);
+
+  // Estimate bright-paper threshold from the 85th percentile brightness sample
+  const samples: number[] = [];
+  for (let y = 0; y < height; y += step * 2) {
+    for (let x = 0; x < width; x += step * 2) {
+      const i = (y * width + x) * 4;
+      samples.push(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+    }
+  }
+  if (samples.length < 32) return null;
+  samples.sort((a, b) => a - b);
+  const p20 = samples[Math.floor(samples.length * 0.2)];
+  const p85 = samples[Math.floor(samples.length * 0.85)];
+
+  // Only crop when there is a meaningful contrast between bright paper and darker background
+  if (p85 - p20 < 40) return null;
+  const thresh = p20 + (p85 - p20) * 0.62;
+
+  for (let ry = 0; ry < rows; ry++) {
+    const y = ry * step;
+    for (let cx = 0; cx < cols; cx++) {
+      const x = cx * step;
+      const i = (y * width + x) * 4;
+      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      if (lum >= thresh) {
+        colBright[cx]++;
+        rowBright[ry]++;
+      }
+    }
+  }
+
+  let maxCol = 0;
+  let maxRow = 0;
+  for (let cx = 0; cx < cols; cx++) if (colBright[cx] > maxCol) maxCol = colBright[cx];
+  for (let ry = 0; ry < rows; ry++) if (rowBright[ry] > maxRow) maxRow = rowBright[ry];
+  if (maxCol < rows * 0.12 || maxRow < cols * 0.12) return null;
+
+  const colCut = maxCol * 0.22;
+  const rowCut = maxRow * 0.22;
+
+  let x0 = 0;
+  let x1 = cols - 1;
+  let y0 = 0;
+  let y1 = rows - 1;
+  while (x0 < x1 && colBright[x0] < colCut) x0++;
+  while (x1 > x0 && colBright[x1] < colCut) x1--;
+  while (y0 < y1 && rowBright[y0] < rowCut) y0++;
+  while (y1 > y0 && rowBright[y1] < rowCut) y1--;
+
+  const padX = Math.round(width * 0.06);
+  const padY = Math.round(height * 0.05);
+  const rx0 = Math.max(0, x0 * step - padX);
+  const rx1 = Math.min(width, (x1 + 1) * step + padX);
+  const ry0 = Math.max(0, y0 * step - padY);
+  const ry1 = Math.min(height, (y1 + 1) * step + padY);
+  const rw = rx1 - rx0;
+  const rh = ry1 - ry0;
+
+  // Apply crop only if it meaningfully trims background (>= 12% area saved) and keeps a valid region
+  const areaRatio = (rw * rh) / (width * height);
+  if (areaRatio < 0.16 || areaRatio > 0.88 || rw < 140 || rh < 140) return null;
+
+  return { x: rx0, y: ry0, w: rw, h: rh };
+}
+
+/**
+ * Prepares a deskewed, auto-cropped, contrast-enhanced grayscale image (~960px) and runs
  * client-side Tesseract OCR to extract store name, refund amount, and bottle count.
+ * Runs a compact inverted fallback pass only if the amount was missed (white-on-black banners).
  */
 export async function extractReceiptDataFromBlob(
   blob: Blob,
@@ -173,8 +306,9 @@ export async function extractReceiptDataFromBlob(
       el.src = url;
     });
 
-    const maxDim = 1500;
-    const scale = Math.min(1.5, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+    // 960px long side is the optimal speed/accuracy sweet spot for Tesseract LSTM on thermal receipts
+    const maxDim = 960;
+    const scale = Math.min(1.25, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(1, Math.round(img.naturalWidth * scale));
     const h = Math.max(1, Math.round(img.naturalHeight * scale));
 
@@ -185,22 +319,33 @@ export async function extractReceiptDataFromBlob(
     if (!bctx) return { rawText: '' };
     bctx.drawImage(img, 0, 0, w, h);
 
+    const baseImgData = bctx.getImageData(0, 0, w, h);
+
     // Determine deskew angle: use provided angle from barcode decoder, or auto-estimate via Sobel
     let angle = rotationDeg ?? 0;
     if (rotationDeg === undefined) {
-      const peaks = estimateBarcodeDeskewAngles(bctx.getImageData(0, 0, w, h));
+      const peaks = estimateBarcodeDeskewAngles(baseImgData);
       const best = peaks.find((a) => Math.abs(a) >= 7 && Math.abs(a) <= 48);
       if (best !== undefined) {
         angle = best;
       }
     }
 
-    const renderOcrCanvas = (deg: number): HTMLCanvasElement => {
+    // Locate bright paper bounds to skip noisy background (carpet, basket, hand)
+    const paperCrop = findReceiptPaperCrop(baseImgData);
+    const sx = paperCrop ? paperCrop.x : 0;
+    const sy = paperCrop ? paperCrop.y : 0;
+    const sw = paperCrop ? paperCrop.w : w;
+    const sh = paperCrop ? paperCrop.h : h;
+
+    const renderOcrCanvas = (deg: number, invert = false, scaleFactor = 1): HTMLCanvasElement => {
+      const dw = Math.max(1, Math.round(sw * scaleFactor));
+      const dh = Math.max(1, Math.round(sh * scaleFactor));
       const rad = (deg * Math.PI) / 180;
       const cos = Math.abs(Math.cos(rad));
       const sin = Math.abs(Math.sin(rad));
-      const rw = Math.max(1, Math.ceil(w * cos + h * sin));
-      const rh = Math.max(1, Math.ceil(w * sin + h * cos));
+      const rw = Math.max(1, Math.ceil(dw * cos + dh * sin));
+      const rh = Math.max(1, Math.ceil(dw * sin + dh * cos));
 
       const canvas = document.createElement('canvas');
       canvas.width = rw;
@@ -214,24 +359,39 @@ export async function extractReceiptDataFromBlob(
       if (deg !== 0) {
         ctx.rotate(rad);
       }
-      ctx.filter = 'grayscale(100%) contrast(135%)';
-      ctx.drawImage(baseCanvas, -w / 2, -h / 2, w, h);
+      ctx.filter = invert
+        ? 'grayscale(100%) invert(100%) contrast(150%)'
+        : 'grayscale(100%) contrast(135%)';
+      ctx.drawImage(baseCanvas, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
       return canvas;
     };
 
     const worker = await getOcrWorker();
-    const firstPass = await worker.recognize(renderOcrCanvas(angle));
+    const firstPass = await worker.recognize(renderOcrCanvas(angle, false, 1));
     let parsed = parseReceiptOcrText(firstPass.data.text || '');
 
     // If receipt had perspective tilt so barcode angle differed slightly from text baseline,
     // refine deskew by +7° toward steeper tilt when first OCR pass missed both store & amount.
     if (!parsed.store && parsed.amount === undefined && Math.abs(angle) >= 6 && Math.abs(angle) <= 45) {
       const refinedAngle = angle + Math.sign(angle) * 7;
-      const secondPass = await worker.recognize(renderOcrCanvas(refinedAngle));
+      const secondPass = await worker.recognize(renderOcrCanvas(refinedAngle, false, 1));
       const refined = parseReceiptOcrText(secondPass.data.text || '');
       if (refined.store || refined.amount !== undefined || refined.bottlesCount !== undefined) {
         parsed = refined;
+        angle = refinedAngle;
       }
+    }
+
+    // If amount is still missing, try a compact inverted pass to catch white-on-black total banners
+    if (parsed.amount === undefined) {
+      const invPass = await worker.recognize(renderOcrCanvas(angle, true, 0.8));
+      const invParsed = parseReceiptOcrText(invPass.data.text || '');
+      parsed = {
+        store: parsed.store || invParsed.store,
+        amount: invParsed.amount,
+        bottlesCount: parsed.bottlesCount ?? invParsed.bottlesCount,
+        rawText: `${parsed.rawText}\n${invParsed.rawText}`.trim(),
+      };
     }
 
     return parsed;

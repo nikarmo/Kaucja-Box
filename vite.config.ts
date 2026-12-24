@@ -16,8 +16,11 @@ export default defineConfig(() => {
   const appIsReleaseTag =
     process.env.VITE_APP_IS_TAG === 'true' ||
     Boolean(process.env.GITHUB_REF && process.env.GITHUB_REF.startsWith('refs/tags/v'));
+  const rawBase = process.env.VITE_BASE_PATH || '/';
+  const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   return {
+    base: basePath,
     define: {
       APP_VERSION: JSON.stringify(appVersion),
       APP_BUILD: JSON.stringify(appBuild),
@@ -31,7 +34,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: '/',
+          id: basePath,
           name: 'KaucjaBox — Skaner kuponów kaucyjnych',
           short_name: 'KaucjaBox',
           description: 'Skanuj i zapisuj kody kreskowe z automatów kaucyjnych oraz podsumowuj miesięczne zwroty kaucji.',
@@ -39,24 +42,24 @@ export default defineConfig(() => {
           background_color: '#F6F8F7',
           display: 'standalone',
           orientation: 'portrait',
-          start_url: '/',
-          scope: '/',
+          start_url: basePath,
+          scope: basePath,
           lang: 'pl',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: `${basePath}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: `${basePath}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: `${basePath}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -89,6 +92,20 @@ export default defineConfig(() => {
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/npm\/tesseract\.js.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'tesseract-ocr-runtime-cache',
+                expiration: {
+                  maxEntries: 15,
+                  maxAgeSeconds: 60 * 60 * 24 * 180,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],

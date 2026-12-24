@@ -7,6 +7,9 @@ coverage/
 .env*
 !.env.example
 android/
+dev-dist/
+public/assets/aistudio/
+bun.lock
 *.jks
 *.keystore
 *.apk

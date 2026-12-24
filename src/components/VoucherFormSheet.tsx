@@ -69,11 +69,11 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     }
   };
 
-  const runReceiptOcr = async (blob: Blob, forceOverwrite = false) => {
+  const runReceiptOcr = async (blob: Blob, forceOverwrite = false, rotationDeg?: number) => {
     setOcrBusy(true);
     setOcrStatus('Odczytywanie sklepu i kwoty ze zdjęcia...');
     try {
-      const res = await extractReceiptDataFromBlob(blob);
+      const res = await extractReceiptDataFromBlob(blob, rotationDeg);
       const foundParts: string[] = [];
 
       if (res.store && (forceOverwrite || !userTouchedStoreRef.current)) {
@@ -147,7 +147,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
       // Automatically extract store & amount via offline OCR when a photo/frame is available
       if (initialScan.receiptImageBlob) {
-        void runReceiptOcr(initialScan.receiptImageBlob, false);
+        void runReceiptOcr(initialScan.receiptImageBlob, false, initialScan.receiptRotationDeg);
       }
     }
   }, [isOpen, initialScan, editingVoucher, defaultStore]);

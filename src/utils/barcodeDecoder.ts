@@ -9,6 +9,7 @@ import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 export interface DecodedBarcode {
   text: string;
   format: string;
+  rotationDeg?: number;
 }
 
 const ZXING_FORMATS: ReadInputBarcodeFormat[] = [
@@ -396,7 +397,144 @@ export async function decodeBarcodeFromCanvas(
 }
 
 /**
- * Decodes a barcode from an uploaded photo (handles upright + 90-degree rotated photos).
+ * Estimates dominant clockwise deskew angles (in degrees, range (-90, 90]) that align
+ * tilted 1D barcode bars vertically. Uses a 3x3 Sobel gradient orientation histogram
+ * smoothed with a circular Gaussian kernel to eliminate discrete pixel-ratio bias.
+ */
+export function estimateBarcodeDeskewAngles(img: ImageData): number[] {
+  const { width, height, data } = img;
+  if (width < 40 || height < 40) return [];
+
+  const hist = new Float64Array(180);
+  const step = Math.max(1, Math.floor(Math.max(width, height) / 420));
+
+  const luma = (x: number, y: number): number => {
+    const i = (y * width + x) * 4;
+    return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  };
+
+  for (let y = 2; y < height - 2; y += step) {
+    for (let x = 2; x < width - 2; x += step) {
+      const tl = luma(x - 1, y - 1);
+      const tc = luma(x, y - 1);
+      const tr = luma(x + 1, y - 1);
+      const ml = luma(x - 1, y);
+      const mr = luma(x + 1, y);
+      const bl = luma(x - 1, y + 1);
+      const bc = luma(x, y + 1);
+      const br = luma(x + 1, y + 1);
+
+      const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
+      const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
+      const mag = Math.hypot(gx, gy);
+      if (mag < 110) continue;
+
+      let deg = (Math.atan2(gy, gx) * 180) / Math.PI;
+      if (deg < 0) deg += 180;
+      const bin = Math.round(deg) % 180;
+      hist[bin] += mag;
+    }
+  }
+
+  // Smooth circularly with 7-tap Gaussian-like weights
+  const smooth = new Float64Array(180);
+  const weights = [0.06, 0.12, 0.2, 0.24, 0.2, 0.12, 0.06];
+  for (let i = 0; i < 180; i++) {
+    let sum = 0;
+    for (let d = -3; d <= 3; d++) {
+      sum += hist[(i + d + 180) % 180] * weights[d + 3];
+    }
+    smooth[i] = sum;
+  }
+
+  const peaks: Array<{ deskew: number; score: number }> = [];
+  for (let i = 0; i < 180; i++) {
+    const cur = smooth[i];
+    if (cur > 0 && cur >= smooth[(i + 179) % 180] && cur >= smooth[(i + 1) % 180]) {
+      // Gradient angle in [-90, 90); clockwise deskew to bring bars vertical is -phi
+      const phi = i >= 90 ? i - 180 : i;
+      const deskew = -phi;
+      peaks.push({ deskew, score: cur });
+    }
+  }
+
+  peaks.sort((a, b) => b.score - a.score);
+
+  const selected: number[] = [];
+  for (const p of peaks) {
+    if (selected.every((a) => Math.abs(a - p.deskew) >= 10)) {
+      selected.push(p.deskew);
+      if (selected.length >= 3) break;
+    }
+  }
+
+  return selected;
+}
+
+function renderRotatedCanvas(
+  source: HTMLCanvasElement,
+  angleDeg: number,
+  minLongSide = 0
+): HTMLCanvasElement {
+  const sw = source.width;
+  const sh = source.height;
+  const longSide = Math.max(sw, sh);
+  const upscale = minLongSide > 0 && longSide < minLongSide ? Math.min(2, minLongSide / longSide) : 1;
+  const w = Math.max(1, Math.round(sw * upscale));
+  const h = Math.max(1, Math.round(sh * upscale));
+
+  const rad = (angleDeg * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
+  const rw = Math.max(1, Math.ceil(w * cos + h * sin));
+  const rh = Math.max(1, Math.ceil(w * sin + h * cos));
+
+  const out = document.createElement('canvas');
+  out.width = rw;
+  out.height = rh;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return out;
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, rw, rh);
+  ctx.translate(rw / 2, rh / 2);
+  ctx.rotate(rad);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, -w / 2, -h / 2, w, h);
+  return out;
+}
+
+/**
+ * Fast tilted-barcode pass for live camera frames: estimates dominant bar tilt
+ * via Sobel orientation histogram and attempts a single deskewed decode.
+ */
+export async function decodeTiltedBarcodeFromCanvas(
+  canvas: HTMLCanvasElement
+): Promise<DecodedBarcode | null> {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const peaks = estimateBarcodeDeskewAngles(imageData);
+  const primary = peaks.find((deg) => Math.abs(deg) >= 6 && Math.abs(deg) <= 84);
+  if (primary === undefined) return null;
+
+  const rotCanvas = renderRotatedCanvas(canvas, primary, 1500);
+  const hit = await decodeBarcodeFromCanvas(rotCanvas, { runThermalBooster: true });
+  if (hit) {
+    return { ...hit, rotationDeg: primary };
+  }
+  return null;
+}
+
+/**
+ * Decodes a barcode from an uploaded photo:
+ * 1. Upscales smaller photos (e.g. 800–1200px) so dense 24–28 digit CODE-128 bars
+ *    retain sub-pixel sharpness during rotation.
+ * 2. Tries upright 0° first (fast path).
+ * 3. Automatically estimates dominant receipt tilt via 3x3 Sobel orientation histogram
+ *    and sweeps around detected peaks + coarse fallback angles so tilted Biedronka/Lidl
+ *    vouchers decode reliably.
  */
 export async function decodeBarcodeFromFile(file: File): Promise<DecodedBarcode | null> {
   ensureZXingReady();
@@ -410,9 +548,10 @@ export async function decodeBarcodeFromFile(file: File): Promise<DecodedBarcode 
       el.src = imgUrl;
     });
 
-    // Keep high resolution (up to 2200px) so dense 19-digit CODE-128 bars remain distinct
-    const maxDim = 2200;
-    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+    // Upscale low/medium-res photos up to 2x (max 1800px) so dense 28-digit CODE-128 bars
+    // stay crisp under rotation; downscale huge photos to 2200px for speed.
+    const longSide = Math.max(img.naturalWidth, img.naturalHeight);
+    const scale = longSide < 1400 ? Math.min(2, 1800 / longSide) : Math.min(1, 2200 / longSide);
     const w = Math.max(1, Math.round(img.naturalWidth * scale));
     const h = Math.max(1, Math.round(img.naturalHeight * scale));
 
@@ -421,23 +560,50 @@ export async function decodeBarcodeFromFile(file: File): Promise<DecodedBarcode 
     canvas.height = h;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, w, h);
 
-    // Upright pass (Native + ZXing + Thermal 1D Booster)
+    // 1. Upright pass (Native + ZXing + Thermal 1D Booster)
     const upright = await decodeBarcodeFromCanvas(canvas, { runThermalBooster: true });
-    if (upright) return upright;
+    if (upright) return { ...upright, rotationDeg: 0 };
 
-    // 90-degree rotated pass in case user photographed receipt sideways
-    const rotCanvas = document.createElement('canvas');
-    rotCanvas.width = h;
-    rotCanvas.height = w;
-    const rctx = rotCanvas.getContext('2d', { willReadFrequently: true });
-    if (!rctx) return null;
-    rctx.translate(h / 2, w / 2);
-    rctx.rotate(Math.PI / 2);
-    rctx.drawImage(img, -w / 2, -h / 2, w, h);
+    // 2. Estimate dominant bar tilt angles from Sobel gradients
+    const imageData = ctx.getImageData(0, 0, w, h);
+    const sobelPeaks = estimateBarcodeDeskewAngles(imageData);
 
-    return await decodeBarcodeFromCanvas(rotCanvas, { runThermalBooster: true });
+    const rawCandidates: number[] = [];
+    if (sobelPeaks.length > 0) {
+      const p0 = sobelPeaks[0];
+      rawCandidates.push(p0, p0 + 5, p0 - 5);
+      for (let i = 1; i < sobelPeaks.length; i++) {
+        rawCandidates.push(sobelPeaks[i]);
+      }
+    }
+    rawCandidates.push(15, -15, 25, -25, 35, -35, 45, -45, 90);
+
+    // Deduplicate candidate angles (skip ~0° already tested, keep >= 4° apart)
+    const anglesToTry: number[] = [];
+    for (const deg of rawCandidates) {
+      const norm = deg > 90 ? deg - 180 : deg <= -90 ? deg + 180 : deg;
+      if (Math.abs(norm) < 4) continue;
+      if (anglesToTry.every((existing) => Math.abs(existing - norm) >= 4)) {
+        anglesToTry.push(norm);
+      }
+    }
+
+    for (let idx = 0; idx < anglesToTry.length; idx++) {
+      const deg = anglesToTry[idx];
+      const rotCanvas = renderRotatedCanvas(canvas, deg);
+      const hit = await decodeBarcodeFromCanvas(rotCanvas, {
+        runThermalBooster: idx < 4,
+      });
+      if (hit) {
+        return { ...hit, rotationDeg: deg };
+      }
+    }
+
+    return null;
   } finally {
     URL.revokeObjectURL(imgUrl);
   }

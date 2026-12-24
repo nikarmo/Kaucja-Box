@@ -14,6 +14,7 @@ import type { ParsedBarcodeResult } from '../types/voucher';
 import {
   decodeBarcodeFromCanvas,
   decodeBarcodeFromFile,
+  decodeTiltedBarcodeFromCanvas,
   ensureZXingReady,
 } from '../utils/barcodeDecoder';
 import { generateSampleRvmBarcode, parseDepositBarcode } from '../utils/voucherParser';
@@ -93,7 +94,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
   }, []);
 
   const handleDecoded = useCallback(
-    (decodedText: string, formatName?: string, receiptImageBlob?: Blob) => {
+    (decodedText: string, formatName?: string, receiptImageBlob?: Blob, receiptRotationDeg?: number) => {
       const now = Date.now();
       const trimmed = decodedText.trim();
       if (!trimmed) return;
@@ -109,6 +110,9 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       const parsed = parseDepositBarcode(trimmed, formatName || 'CODE_128');
       if (receiptImageBlob) {
         parsed.receiptImageBlob = receiptImageBlob;
+      }
+      if (receiptRotationDeg !== undefined) {
+        parsed.receiptRotationDeg = receiptRotationDeg;
       }
       onDetected(parsed);
     },
@@ -161,9 +165,12 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       canvas.height = Math.max(1, Math.round(sh * scale));
       ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
-      // Run thermal 1D booster every other frame to keep frame rate responsive while catching dense Lidl/RVM codes
+      // Run thermal 1D booster every other frame; every 4th frame also attempt auto-deskew for tilted receipts
       const runThermalBooster = tick % 2 === 1;
-      const result = await decodeBarcodeFromCanvas(canvas, { runThermalBooster });
+      let result = await decodeBarcodeFromCanvas(canvas, { runThermalBooster });
+      if (!result && tick % 4 === 3) {
+        result = await decodeTiltedBarcodeFromCanvas(canvas);
+      }
       if (result && mountedRef.current) {
         // Capture full video frame for background OCR (store & amount extraction)
         let frameBlob: Blob | undefined;
@@ -182,7 +189,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
         } catch {
           frameBlob = undefined;
         }
-        handleDecoded(result.text, result.format, frameBlob);
+        handleDecoded(result.text, result.format, frameBlob, result.rotationDeg);
       }
     } catch {
       // Ignore transient frame errors
@@ -329,7 +336,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       stopCamera();
       const result = await decodeBarcodeFromFile(file);
       if (result) {
-        handleDecoded(result.text, result.format, file);
+        handleDecoded(result.text, result.format, file, result.rotationDeg);
       } else {
         setPhotoError(
           'Nie udało się odczytać kodu ze zdjęcia. Zrób wyraźniejsze zbliżenie na sam kod kreskowy lub wpisz numer ręcznie.'

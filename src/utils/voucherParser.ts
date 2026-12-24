@@ -112,6 +112,24 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
     }
   }
 
+  // 3c. Polish Biedronka (Jeronimo Martins) RVM CODE-128 voucher format (starting with 9826)
+  // Real example: 9826047464601176864875100509 (28 digits) -> Biedronka, 0050 groszy (= 0,50 zł) + Mod-10 check digit 9
+  if (/^9826\d{16,26}$/.test(code)) {
+    if (!result.detectedStore) {
+      result.detectedStore = 'Biedronka';
+    }
+    if (code.length === 28) {
+      const grosze4 = Number.parseInt(code.slice(-5, -1), 10);
+      if (grosze4 >= 5 && grosze4 <= 9995 && grosze4 % 5 === 0) {
+        result.detectedAmount = grosze4 / 100;
+        result.detectedHint = 'Rozpoznano kupon kaucyjny (Biedronka) i kwotę z kodu';
+        return result;
+      }
+    }
+    result.detectedHint = 'Rozpoznano kupon kaucyjny (Biedronka)';
+    return result;
+  }
+
   // 4. Standard European/Polish RVM EAN-13 voucher format (prefixes 20..29)
   // Typical Tomra / Envipco / RVM Systems layout: PP SSSS AAAAA C
   // Digits 7..11 (index 7..12) encode value in grosze (1/100 PLN), e.g., 00450 => 4.50 zł

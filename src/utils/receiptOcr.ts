@@ -1,4 +1,5 @@
 import { createWorker, type Worker } from 'tesseract.js';
+import { estimateBarcodeDeskewAngles } from './barcodeDecoder';
 
 export interface ReceiptOcrResult {
   store?: string;
@@ -9,7 +10,18 @@ export interface ReceiptOcrResult {
 
 const STORE_OCR_PATTERNS: Array<{ name: string; patterns: RegExp[] }> = [
   { name: 'Lidl', patterns: [/\blidl\b/i, /lidl\.pl/i, /7811897358/, /jankowice/i] },
-  { name: 'Biedronka', patterns: [/biedronk/i, /jeronimo/i, /7791011327/, /biedronka\.pl/i] },
+  {
+    name: 'Biedronka',
+    patterns: [
+      /biedronk/i,
+      /jeronimo/i,
+      /martins/i,
+      /kostrzyn/i,
+      /[zż]niwna/i,
+      /7791011327/,
+      /biedronka\.pl/i,
+    ],
+  },
   { name: 'Kaufland', patterns: [/kaufland/i, /8992367273/] },
   { name: 'Żabka', patterns: [/[zż]abk/i, /5223071241/] },
   { name: 'Netto', patterns: [/\bnetto\b/i, /8510005425/] },
@@ -79,11 +91,11 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
 
   const amountRegex = /(?:^|[^\d])(\d{1,3}[.,]\d{2})(?=$|[^\d])/g;
 
-  // Priority A: Lines with explicit total keywords (SUMA, RAZEM, ZWROT, KWOTA, RABAT, DO WYPŁATY)
+  // Priority A: Lines with explicit total keywords (SUMA, RAZEM, ZWROT, KWOTA, RABAT, DO WYPŁATY, PLN)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (isBoilerplateLine(line)) continue;
-    if (/(?:suma|razem|zwrot|kwota|warto[sś][cć]|do\s*wyp|rabat)/i.test(line)) {
+    if (/(?:suma|razem|zwrot|kwota|warto[sś][cć]|do\s*wyp|rabat|\bpln\b)/i.test(line)) {
       const matches = [...line.matchAll(amountRegex)];
       if (matches.length > 0) {
         const val = parsePlnNumber(matches[matches.length - 1][1]);
@@ -107,7 +119,7 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
     }
   }
 
-  // Priority B: Deposit item lines ("1x Butelka kaucja 0.50", "Butelka plastikowa 0,05")
+  // Priority B: Deposit item lines ("1x Butelka kaucja 0.50", "1x Puszka 0.50", "Butelka plastikowa 0,05")
   const itemAmounts: number[] = [];
   for (const line of lines) {
     if (isBoilerplateLine(line)) continue;
@@ -145,10 +157,13 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
 }
 
 /**
- * Prepares a contrast-enhanced grayscale image (max 1400px) and runs client-side
- * Tesseract OCR to extract store name, refund amount, and bottle count.
+ * Prepares a deskewed, contrast-enhanced grayscale image (max 1500px) and runs
+ * client-side Tesseract OCR to extract store name, refund amount, and bottle count.
  */
-export async function extractReceiptDataFromBlob(blob: Blob): Promise<ReceiptOcrResult> {
+export async function extractReceiptDataFromBlob(
+  blob: Blob,
+  rotationDeg?: number
+): Promise<ReceiptOcrResult> {
   const url = URL.createObjectURL(blob);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -158,26 +173,68 @@ export async function extractReceiptDataFromBlob(blob: Blob): Promise<ReceiptOcr
       el.src = url;
     });
 
-    const maxDim = 1400;
-    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+    const maxDim = 1500;
+    const scale = Math.min(1.5, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(1, Math.round(img.naturalWidth * scale));
     const h = Math.max(1, Math.round(img.naturalHeight * scale));
 
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return { rawText: '' };
+    const baseCanvas = document.createElement('canvas');
+    baseCanvas.width = w;
+    baseCanvas.height = h;
+    const bctx = baseCanvas.getContext('2d', { willReadFrequently: true });
+    if (!bctx) return { rawText: '' };
+    bctx.drawImage(img, 0, 0, w, h);
 
-    ctx.filter = 'grayscale(100%) contrast(135%)';
-    ctx.drawImage(img, 0, 0, w, h);
+    // Determine deskew angle: use provided angle from barcode decoder, or auto-estimate via Sobel
+    let angle = rotationDeg ?? 0;
+    if (rotationDeg === undefined) {
+      const peaks = estimateBarcodeDeskewAngles(bctx.getImageData(0, 0, w, h));
+      const best = peaks.find((a) => Math.abs(a) >= 7 && Math.abs(a) <= 48);
+      if (best !== undefined) {
+        angle = best;
+      }
+    }
+
+    const renderOcrCanvas = (deg: number): HTMLCanvasElement => {
+      const rad = (deg * Math.PI) / 180;
+      const cos = Math.abs(Math.cos(rad));
+      const sin = Math.abs(Math.sin(rad));
+      const rw = Math.max(1, Math.ceil(w * cos + h * sin));
+      const rh = Math.max(1, Math.ceil(w * sin + h * cos));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = rw;
+      canvas.height = rh;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return canvas;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, rw, rh);
+      ctx.translate(rw / 2, rh / 2);
+      if (deg !== 0) {
+        ctx.rotate(rad);
+      }
+      ctx.filter = 'grayscale(100%) contrast(135%)';
+      ctx.drawImage(baseCanvas, -w / 2, -h / 2, w, h);
+      return canvas;
+    };
 
     const worker = await getOcrWorker();
-    const {
-      data: { text },
-    } = await worker.recognize(canvas);
+    const firstPass = await worker.recognize(renderOcrCanvas(angle));
+    let parsed = parseReceiptOcrText(firstPass.data.text || '');
 
-    return parseReceiptOcrText(text || '');
+    // If receipt had perspective tilt so barcode angle differed slightly from text baseline,
+    // refine deskew by +7° toward steeper tilt when first OCR pass missed both store & amount.
+    if (!parsed.store && parsed.amount === undefined && Math.abs(angle) >= 6 && Math.abs(angle) <= 45) {
+      const refinedAngle = angle + Math.sign(angle) * 7;
+      const secondPass = await worker.recognize(renderOcrCanvas(refinedAngle));
+      const refined = parseReceiptOcrText(secondPass.data.text || '');
+      if (refined.store || refined.amount !== undefined || refined.bottlesCount !== undefined) {
+        parsed = refined;
+      }
+    }
+
+    return parsed;
   } catch {
     return { rawText: '' };
   } finally {

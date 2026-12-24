@@ -30,6 +30,7 @@ export interface ParsedBarcodeResult {
   detectedBottles?: number;
   detectedHint?: string;
   receiptImageBlob?: Blob;
+  receiptRotationDeg?: number;
 }
 
 export interface MonthSummary {

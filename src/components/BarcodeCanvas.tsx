@@ -26,7 +26,9 @@ export const BarcodeCanvas: React.FC<BarcodeCanvasProps> = ({
     const isEan13 = /^\d{13}$/.test(cleanCode);
     const isEan8 = /^\d{8}$/.test(cleanCode);
     const adaptiveWidth =
-      cleanCode.length >= 22
+      cleanCode.length >= 26
+        ? Math.min(width, 1.05)
+        : cleanCode.length >= 22
         ? Math.min(width, 1.25)
         : cleanCode.length >= 18
         ? Math.min(width, 1.45)
@@ -39,7 +41,7 @@ export const BarcodeCanvas: React.FC<BarcodeCanvasProps> = ({
       height,
       displayValue,
       font: 'JetBrains Mono, monospace',
-      fontSize: cleanCode.length >= 22 ? 12 : cleanCode.length >= 18 ? 13 : 15,
+      fontSize: cleanCode.length >= 26 ? 11 : cleanCode.length >= 22 ? 12 : cleanCode.length >= 18 ? 13 : 15,
       textMargin: 8,
       margin: 12,
       background: '#FFFFFF',

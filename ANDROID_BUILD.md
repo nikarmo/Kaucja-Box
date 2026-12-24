@@ -36,7 +36,7 @@ Wejdź w **Settings → Secrets and variables → Actions → New repository sec
 | `ANDROID_KEY_ALIAS` | `kauciabox` |
 | `ANDROID_KEY_PASSWORD` | Hasło do klucza |
 
-> **Ważne przy zmianie klucza:** Jeśli przechodzisz z wersji podpisanej kluczem debug (lub losowym starym kluczem) na własny klucz release, odinstaluj poprzednią wersję **jeden, ostatni raz** (wcześniej zapisz kopię kuponów przez **Aplikacja → Kopia JSON**). Każda kolejna aktualizacja tym samym kluczem zainstaluje się już bez utraty danych.
+> **Ważne przy zmianie klucza:** Jeśli przechodzisz z wersji podpisanej kluczem debug (lub losowym starym kluczem) na własny klucz release, odinstaluj poprzednią wersję **jeden, ostatni raz** (wcześniej zapisz kopię kuponów przez **Aplikacja → Kopia JSON**, wybierając np. Dysk Google, i sprawdź, czy plik tam jest). Każda kolejna aktualizacja tym samym kluczem zainstaluje się już bez utraty danych.
 
 ## Schemat wersjonowania (SemVer + numer builda)
 

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import type { Voucher } from '../types/voucher';
+import { exportTextFile } from '../utils/fileExport';
 import { exportVouchersToCSV } from '../utils/voucherParser';
 
 export const OfflineIndicator: React.FC = () => {
@@ -112,30 +113,46 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
-  const downloadBlob = (content: string, filename: string, mime: string) => {
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+  const runExport = async (content: string, filename: string, mime: string, downloadedText: string) => {
+    setFeedback(null);
+    try {
+      const outcome = await exportTextFile(content, filename, mime);
+      if (outcome === 'cancelled') {
+        setFeedback({ type: 'err', text: 'Anulowano — plik nie został zapisany.' });
+      } else {
+        setFeedback({
+          type: 'ok',
+          text:
+            outcome === 'shared'
+              ? 'Przekazano plik do wybranej aplikacji. Sprawdź, czy jest tam zapisany.'
+              : downloadedText,
+        });
+      }
+    } catch {
+      setFeedback({ type: 'err', text: 'Nie udało się wyeksportować pliku. Spróbuj ponownie.' });
+    }
   };
 
   const handleExportCSV = () => {
     const csv = '\uFEFF' + exportVouchersToCSV(vouchers);
     const dateStamp = new Date().toISOString().slice(0, 10);
-    downloadBlob(csv, `kauciabox-kupony-${dateStamp}.csv`, 'text/csv;charset=utf-8;');
-    setFeedback({ type: 'ok', text: 'Pobrano zestawienie w formacie CSV (Excel).' });
+    void runExport(
+      csv,
+      `kauciabox-kupony-${dateStamp}.csv`,
+      'text/csv;charset=utf-8;',
+      'Pobrano zestawienie w formacie CSV (Excel).'
+    );
   };
 
   const handleExportJSON = () => {
     const payload = JSON.stringify({ exportedAt: new Date().toISOString(), vouchers }, null, 2);
     const dateStamp = new Date().toISOString().slice(0, 10);
-    downloadBlob(payload, `kauciabox-kopia-${dateStamp}.json`, 'application/json');
-    setFeedback({ type: 'ok', text: 'Zapisano kopię zapasową JSON na urządzeniu.' });
+    void runExport(
+      payload,
+      `kauciabox-kopia-${dateStamp}.json`,
+      'application/json',
+      'Zapisano kopię zapasową JSON na urządzeniu.'
+    );
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {

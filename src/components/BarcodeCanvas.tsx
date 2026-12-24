@@ -1,8 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import JsBarcode from 'jsbarcode';
+import { buildQrMatrix, isQrFormat } from '../utils/qrMatrix';
 
 interface BarcodeCanvasProps {
   code: string;
+  /** Symbology the voucher was scanned in; QR vouchers are redrawn as QR. */
+  format?: string;
   height?: number;
   width?: number;
   displayValue?: boolean;
@@ -11,16 +14,19 @@ interface BarcodeCanvasProps {
 
 export const BarcodeCanvas: React.FC<BarcodeCanvasProps> = ({
   code,
+  format,
   height = 84,
   width = 2,
   displayValue = true,
   className = '',
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const isQr = isQrFormat(format);
+  const qr = useMemo(() => (isQr ? buildQrMatrix(code.trim()) : null), [isQr, code]);
 
   useEffect(() => {
     const svg = svgRef.current;
-    if (!svg || !code.trim()) return;
+    if (isQr || !svg || !code.trim()) return;
 
     const cleanCode = code.trim();
     const isEan13 = /^\d{13}$/.test(cleanCode);
@@ -66,7 +72,31 @@ export const BarcodeCanvas: React.FC<BarcodeCanvasProps> = ({
         // Fallback SVG remains clean if code contains unsupported characters
       }
     }
-  }, [code, height, width, displayValue]);
+  }, [code, isQr, height, width, displayValue]);
+
+  if (isQr) {
+    return (
+      <div className={`flex items-center justify-center bg-white rounded-xl overflow-hidden ${className}`}>
+        {qr ? (
+          <svg
+            viewBox={`0 0 ${qr.size} ${qr.size}`}
+            shapeRendering="crispEdges"
+            role="img"
+            aria-label={`Kod QR ${code}`}
+            className="max-w-full h-auto"
+            style={{ width: displayValue ? 240 : 140 }}
+          >
+            <rect width={qr.size} height={qr.size} fill="#FFFFFF" />
+            <path d={qr.path} fill="#000000" />
+          </svg>
+        ) : (
+          <p className="p-4 text-center text-xs text-[#991B1B]">
+            Nie można narysować tego kodu QR — pokaż oryginalny wydruk.
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={`flex items-center justify-center bg-white rounded-xl overflow-hidden ${className}`}>

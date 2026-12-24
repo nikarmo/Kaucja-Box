@@ -124,7 +124,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
               isRedeemed ? 'opacity-65' : ''
             }`}
           >
-            <BarcodeCanvas code={voucher.code} height={92} width={2.1} displayValue={true} />
+            <BarcodeCanvas code={voucher.code} format={voucher.format} height={92} width={2.1} displayValue={true} />
             <p className="mt-2 text-center text-xs text-[#526058]">
               Pokaż kod kasjerowi lub zeskanuj w kasie samoobsługowej
             </p>

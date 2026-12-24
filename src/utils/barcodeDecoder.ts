@@ -5,6 +5,7 @@ import {
   type ReaderOptions,
 } from 'zxing-wasm/reader';
 import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
+import { isQrFormat } from './qrMatrix';
 
 export interface DecodedBarcode {
   text: string;
@@ -90,11 +91,13 @@ function normalizeFormatName(raw: string): string {
  * Strips AIM symbology identifiers (e.g. "]C1", "]C0", "]E0", "]I0", "]Q1")
  * returned by Android BarcodeDetector / GS1-128 scanners, ASCII FNC1/GS control
  * characters, and GS1 HRI parentheses around numeric application identifiers.
+ * QR payloads keep everything after the AIM prefix, so they can be redrawn unchanged.
  */
-export function sanitizeBarcodeText(raw: string): string {
+export function sanitizeBarcodeText(raw: string, format?: string): string {
   let clean = raw.trim();
   // Remove AIM Symbology Identifier prefix like ]C1, ]C0, ]E0, ]I0, ]Q1, ]d2
   clean = clean.replace(/^\][A-Za-z][0-9A-Za-z]/, '');
+  if (isQrFormat(format)) return clean.trim();
   // Remove ASCII control characters (including GS 0x1D / FNC1)
   clean = clean.replace(/[\u0000-\u001F\u007F]/g, '');
   // If GS1 HRI formatted purely with digits & parentheses e.g. "(20)10(00)002000501125216299"
@@ -334,7 +337,7 @@ async function runZxing(imageData: ImageData, extra?: Partial<ReaderOptions>): P
 
   const valid = results.find((r) => r.isValid && r.text.trim().length > 0);
   if (!valid) return null;
-  const cleaned = sanitizeBarcodeText(valid.text);
+  const cleaned = sanitizeBarcodeText(valid.text, valid.format);
   if (!cleaned) return null;
   return {
     text: cleaned,
@@ -360,7 +363,7 @@ export async function decodeBarcodeFromCanvas(
       const detected = await nativeDetector.detect(canvas);
       const hit = detected.find((d) => d.rawValue && d.rawValue.trim().length > 0);
       if (hit) {
-        const cleaned = sanitizeBarcodeText(hit.rawValue);
+        const cleaned = sanitizeBarcodeText(hit.rawValue, hit.format);
         if (cleaned) {
           return {
             text: cleaned,

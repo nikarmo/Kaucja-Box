@@ -151,7 +151,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     }
 
     if (initialScan) {
-      const cleanCode = sanitizeBarcodeText(initialScan.code);
+      const cleanCode = sanitizeBarcodeText(initialScan.code, initialScan.format);
       setCode(cleanCode);
       setFormat(initialScan.format || 'CODE_128');
       const suggestedStore = initialScan.detectedStore || defaultStore || 'Biedronka';
@@ -218,7 +218,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     await runReceiptOcr(file, true);
   };
 
-  const sanitizedCandidate = sanitizeBarcodeText(code);
+  const sanitizedCandidate = sanitizeBarcodeText(code, format);
   const hasAimPrefix = code.trim() !== sanitizedCandidate;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -292,7 +292,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           {/* Live Barcode preview + Editable code input */}
           <div className="border border-[#E2E7E4] rounded-2xl p-3 bg-[#FAFBFB] space-y-2.5">
             {code.trim() ? (
-              <BarcodeCanvas code={code} height={58} width={1.7} displayValue={false} />
+              <BarcodeCanvas code={code} format={format} height={58} width={1.7} displayValue={false} />
             ) : (
               <div className="h-[68px] flex items-center justify-center text-xs text-[#6B7A72] bg-white rounded-xl">
                 Wpisz kod kreskowy poniżej

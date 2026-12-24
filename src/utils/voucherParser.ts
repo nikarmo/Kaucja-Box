@@ -1,4 +1,5 @@
 import type { ParsedBarcodeResult, StorePreset, Voucher } from '../types/voucher';
+import { isQrFormat } from './qrMatrix';
 
 export const STORE_PRESETS: StorePreset[] = [
   { name: 'Biedronka', short: 'BI', accentBg: '#FEF3C7', accentText: '#92400E', validityDays: 120, validityLabel: '120 dni' },
@@ -187,12 +188,14 @@ export function getVoucherExpiryInfo(
  * - Structured Code-128 / QR voucher strings containing store keywords or explicit PLN/grosze values.
  */
 export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): ParsedBarcodeResult {
-  const code = rawCode
-    .trim()
-    .replace(/^\][A-Za-z][0-9A-Za-z]/, '')
-    .replace(/[\u0000-\u001F\u007F]/g, '')
-    .replace(/^(\(\d+\)[\d()]+)$/, (m) => m.replace(/[()]/g, ''))
-    .trim();
+  const withoutAimPrefix = rawCode.trim().replace(/^\][A-Za-z][0-9A-Za-z]/, '');
+  // QR payloads are kept verbatim so the voucher can be redrawn as the same QR code
+  const code = isQrFormat(format)
+    ? withoutAimPrefix.trim()
+    : withoutAimPrefix
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .replace(/^(\(\d+\)[\d()]+)$/, (m) => m.replace(/[()]/g, ''))
+        .trim();
   const result: ParsedBarcodeResult = { code, format };
 
   const upper = code.toUpperCase();

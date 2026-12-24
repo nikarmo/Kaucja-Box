@@ -12,6 +12,11 @@ on:
       - main
       - master
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Opublikuj APK w zakładce Releases'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -201,3 +206,22 @@ jobs:
               --notes "Wersja ${TAG_NAME} (versionCode: ${VERSION_CODE}, wariant: ${APK_VARIANT})." \
               --generate-notes
           fi
+
+      - name: Opublikuj APK z ręcznego uruchomienia w Releases
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release && steps.version.outputs.is_tag != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK_PATH: ${{ steps.build_apk.outputs.apk_path }}
+          FILE_VERSION: ${{ steps.version.outputs.file_version }}
+          APK_VARIANT: ${{ steps.signing.outputs.apk_variant }}
+        run: |
+          NOTES="Pobierz plik APK poniżej i zainstaluj go na telefonie z Androidem."
+          if [[ "$APK_VARIANT" == "debug" ]]; then
+            NOTES+=$'\n\n'"Wersja testowa podpisana publicznym kluczem debug. Pobieraj ją tylko z tego repozytorium."
+          fi
+          # Nazwa tagu bez "v" na początku, bo tagi v* są zarezerwowane dla wydań z własnym kluczem
+          gh release create "${APK_VARIANT}-${FILE_VERSION}" "$APK_PATH" \
+            --target "$GITHUB_SHA" \
+            --title "Kaucjusz ${FILE_VERSION} (${APK_VARIANT})" \
+            --notes "$NOTES" \
+            --prerelease

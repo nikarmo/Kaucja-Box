@@ -77,7 +77,7 @@ jobs:
           java-version: '21'
 
       - name: Skonfiguruj cache Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Sprawdź i zdekoduj klucz podpisywania release (opcjonalny Keystore z Secrets)
         id: signing
@@ -167,7 +167,7 @@ jobs:
         run: rm -f "${RUNNER_TEMP}/release.keystore"
 
       - name: Udostępnij artefakt APK w GitHub Actions
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: KaucjaBox-android-${{ steps.version.outputs.file_version }}
           path: ${{ steps.build_apk.outputs.apk_path }}

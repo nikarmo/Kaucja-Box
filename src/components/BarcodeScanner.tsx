@@ -93,7 +93,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
   }, []);
 
   const handleDecoded = useCallback(
-    (decodedText: string, formatName?: string) => {
+    (decodedText: string, formatName?: string, receiptImageBlob?: Blob) => {
       const now = Date.now();
       const trimmed = decodedText.trim();
       if (!trimmed) return;
@@ -107,6 +107,9 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       }
 
       const parsed = parseDepositBarcode(trimmed, formatName || 'CODE_128');
+      if (receiptImageBlob) {
+        parsed.receiptImageBlob = receiptImageBlob;
+      }
       onDetected(parsed);
     },
     [onDetected]
@@ -162,7 +165,24 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       const runThermalBooster = tick % 2 === 1;
       const result = await decodeBarcodeFromCanvas(canvas, { runThermalBooster });
       if (result && mountedRef.current) {
-        handleDecoded(result.text, result.format);
+        // Capture full video frame for background OCR (store & amount extraction)
+        let frameBlob: Blob | undefined;
+        try {
+          const snapCanvas = document.createElement('canvas');
+          const snapScale = Math.min(1, 1400 / Math.max(vw, vh));
+          snapCanvas.width = Math.max(1, Math.round(vw * snapScale));
+          snapCanvas.height = Math.max(1, Math.round(vh * snapScale));
+          const sctx = snapCanvas.getContext('2d');
+          if (sctx) {
+            sctx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
+            frameBlob = await new Promise<Blob | undefined>((resolve) =>
+              snapCanvas.toBlob((b) => resolve(b || undefined), 'image/jpeg', 0.88)
+            );
+          }
+        } catch {
+          frameBlob = undefined;
+        }
+        handleDecoded(result.text, result.format, frameBlob);
       }
     } catch {
       // Ignore transient frame errors
@@ -309,7 +329,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       stopCamera();
       const result = await decodeBarcodeFromFile(file);
       if (result) {
-        handleDecoded(result.text, result.format);
+        handleDecoded(result.text, result.format, file);
       } else {
         setPhotoError(
           'Nie udało się odczytać kodu ze zdjęcia. Zrób wyraźniejsze zbliżenie na sam kod kreskowy lub wpisz numer ręcznie.'

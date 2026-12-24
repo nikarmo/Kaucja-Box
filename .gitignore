@@ -10,6 +10,7 @@ android/
 dev-dist/
 public/assets/aistudio/
 bun.lock
+*.traineddata
 *.jks
 *.keystore
 *.apk

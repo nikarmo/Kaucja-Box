@@ -40,7 +40,12 @@ export function getStorePreset(storeName: string): StorePreset {
  * - Structured Code-128 / QR voucher strings containing store keywords or explicit PLN/grosze values.
  */
 export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): ParsedBarcodeResult {
-  const code = rawCode.trim();
+  const code = rawCode
+    .trim()
+    .replace(/^\][A-Za-z][0-9A-Za-z]/, '')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/^(\(\d+\)[\d()]+)$/, (m) => m.replace(/[()]/g, ''))
+    .trim();
   const result: ParsedBarcodeResult = { code, format };
 
   const upper = code.toUpperCase();
@@ -79,7 +84,21 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
     }
   }
 
-  // 3. Polish Lidl / RVM Systems long CODE-128 coupon format (18–20 digits starting with 20)
+  // 3a. Polish Lidl Tomra GS1-128 deposit voucher format (24 digits starting with 2010)
+  // Real example: 2010 00002 00050 1125216299 -> Lidl, 00050 groszy = 0,50 zł
+  if (/^2010\d{20}$/.test(code)) {
+    const grosze5 = Number.parseInt(code.slice(9, 14), 10);
+    if (!result.detectedStore) {
+      result.detectedStore = 'Lidl';
+    }
+    if (grosze5 >= 5 && grosze5 <= 50000 && grosze5 % 5 === 0) {
+      result.detectedAmount = grosze5 / 100;
+      result.detectedHint = 'Rozpoznano kupon kaucyjny (Lidl / Tomra) i kwotę z kodu';
+      return result;
+    }
+  }
+
+  // 3b. Polish Lidl / RVM Systems long CODE-128 coupon format (18–20 digits starting with 20)
   // Real example: 2001179100019000005 -> prefix 20 + store 01179 + seq 100019 + grosze 000005 (= 0,05 zł)
   if (/^20\d{16,18}$/.test(code)) {
     const grosze6 = Number.parseInt(code.slice(-6), 10);

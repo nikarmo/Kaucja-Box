@@ -85,6 +85,24 @@ function normalizeFormatName(raw: string): string {
   return raw.toUpperCase();
 }
 
+/**
+ * Strips AIM symbology identifiers (e.g. "]C1", "]C0", "]E0", "]I0", "]Q1")
+ * returned by Android BarcodeDetector / GS1-128 scanners, ASCII FNC1/GS control
+ * characters, and GS1 HRI parentheses around numeric application identifiers.
+ */
+export function sanitizeBarcodeText(raw: string): string {
+  let clean = raw.trim();
+  // Remove AIM Symbology Identifier prefix like ]C1, ]C0, ]E0, ]I0, ]Q1, ]d2
+  clean = clean.replace(/^\][A-Za-z][0-9A-Za-z]/, '');
+  // Remove ASCII control characters (including GS 0x1D / FNC1)
+  clean = clean.replace(/[\u0000-\u001F\u007F]/g, '');
+  // If GS1 HRI formatted purely with digits & parentheses e.g. "(20)10(00)002000501125216299"
+  if (/^[\d()]+$/.test(clean) && clean.includes('(')) {
+    clean = clean.replace(/[()]/g, '');
+  }
+  return clean.trim();
+}
+
 interface RectBox {
   x0: number;
   x1: number;
@@ -307,6 +325,7 @@ async function runZxing(imageData: ImageData, extra?: Partial<ReaderOptions>): P
     tryRotate: true,
     tryInvert: true,
     tryDownscale: true,
+    textMode: 'Plain',
     formats: ZXING_FORMATS,
     maxNumberOfSymbols: 1,
     ...extra,
@@ -314,8 +333,10 @@ async function runZxing(imageData: ImageData, extra?: Partial<ReaderOptions>): P
 
   const valid = results.find((r) => r.isValid && r.text.trim().length > 0);
   if (!valid) return null;
+  const cleaned = sanitizeBarcodeText(valid.text);
+  if (!cleaned) return null;
   return {
-    text: valid.text.trim(),
+    text: cleaned,
     format: normalizeFormatName(valid.format),
   };
 }
@@ -338,10 +359,13 @@ export async function decodeBarcodeFromCanvas(
       const detected = await nativeDetector.detect(canvas);
       const hit = detected.find((d) => d.rawValue && d.rawValue.trim().length > 0);
       if (hit) {
-        return {
-          text: hit.rawValue.trim(),
-          format: normalizeFormatName(hit.format),
-        };
+        const cleaned = sanitizeBarcodeText(hit.rawValue);
+        if (cleaned) {
+          return {
+            text: cleaned,
+            format: normalizeFormatName(hit.format),
+          };
+        }
       }
     } catch {
       // Fall through to ZXing WASM

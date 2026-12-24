@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Plus, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Check, ImageUp, Loader2, Plus, Wand2, X } from 'lucide-react';
 import type { ParsedBarcodeResult, Voucher } from '../types/voucher';
-import { STORE_PRESETS, formatBarcodeDisplay, formatDateTimePL } from '../utils/voucherParser';
+import { sanitizeBarcodeText } from '../utils/barcodeDecoder';
+import { extractReceiptDataFromBlob } from '../utils/receiptOcr';
+import { STORE_PRESETS, formatDateTimePL, formatPLN } from '../utils/voucherParser';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
 interface VoucherFormSheetProps {
@@ -39,7 +41,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   onSave,
 }) => {
   const [code, setCode] = useState('');
-  const [format, setFormat] = useState('EAN_13');
+  const [format, setFormat] = useState('CODE_128');
   const [store, setStore] = useState(defaultStore);
   const [customStore, setCustomStore] = useState('');
   const [amountInput, setAmountInput] = useState('');
@@ -48,21 +50,71 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   const [dateInput, setDateInput] = useState('');
   const [formError, setFormError] = useState('');
 
+  // OCR state
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrStatus, setOcrStatus] = useState<string>('');
+  const ocrFileInputRef = useRef<HTMLInputElement | null>(null);
+  const userTouchedStoreRef = useRef(false);
+  const userTouchedAmountRef = useRef(false);
+  const userTouchedBottlesRef = useRef(false);
+
+  const applyStoreValue = (name: string) => {
+    const isPreset = STORE_PRESETS.some((s) => s.name === name);
+    if (isPreset) {
+      setStore(name);
+      setCustomStore('');
+    } else {
+      setStore('Inny sklep');
+      setCustomStore(name);
+    }
+  };
+
+  const runReceiptOcr = async (blob: Blob, forceOverwrite = false) => {
+    setOcrBusy(true);
+    setOcrStatus('Odczytywanie sklepu i kwoty ze zdjęcia...');
+    try {
+      const res = await extractReceiptDataFromBlob(blob);
+      const foundParts: string[] = [];
+
+      if (res.store && (forceOverwrite || !userTouchedStoreRef.current)) {
+        applyStoreValue(res.store);
+        foundParts.push(res.store);
+      }
+      if (res.amount !== undefined && (forceOverwrite || !userTouchedAmountRef.current)) {
+        setAmountInput(res.amount.toFixed(2).replace('.', ','));
+        foundParts.push(formatPLN(res.amount));
+      }
+      if (res.bottlesCount !== undefined && (forceOverwrite || !userTouchedBottlesRef.current)) {
+        setBottlesInput(String(res.bottlesCount));
+      }
+
+      if (foundParts.length > 0) {
+        setOcrStatus(`Odczytano ze zdjęcia: ${foundParts.join(' · ')}`);
+      } else if (forceOverwrite) {
+        setOcrStatus('Nie udało się odczytać sklepu ani kwoty ze zdjęcia — wpisz je ręcznie.');
+      } else {
+        setOcrStatus('');
+      }
+    } catch {
+      setOcrStatus(forceOverwrite ? 'Nie udało się przeanalizować zdjęcia.' : '');
+    } finally {
+      setOcrBusy(false);
+    }
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     setFormError('');
+    setOcrStatus('');
+    setOcrBusy(false);
+    userTouchedStoreRef.current = false;
+    userTouchedAmountRef.current = false;
+    userTouchedBottlesRef.current = false;
 
     if (editingVoucher) {
       setCode(editingVoucher.code);
       setFormat(editingVoucher.format);
-      const isPreset = STORE_PRESETS.some((s) => s.name === editingVoucher.store);
-      if (isPreset) {
-        setStore(editingVoucher.store);
-        setCustomStore('');
-      } else {
-        setStore('Inny sklep');
-        setCustomStore(editingVoucher.store);
-      }
+      applyStoreValue(editingVoucher.store);
       setAmountInput(editingVoucher.amount.toFixed(2).replace('.', ','));
       setBottlesInput(editingVoucher.bottlesCount ? String(editingVoucher.bottlesCount) : '');
       setNote(editingVoucher.note || '');
@@ -71,19 +123,20 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     }
 
     if (initialScan) {
-      setCode(initialScan.code);
+      const cleanCode = sanitizeBarcodeText(initialScan.code);
+      setCode(cleanCode);
       setFormat(initialScan.format || 'CODE_128');
       const suggestedStore = initialScan.detectedStore || defaultStore || 'Biedronka';
-      const isPreset = STORE_PRESETS.some((s) => s.name === suggestedStore);
-      setStore(isPreset ? suggestedStore : 'Inny sklep');
-      setCustomStore(isPreset ? '' : suggestedStore);
+      applyStoreValue(suggestedStore);
       setAmountInput(
         initialScan.detectedAmount !== undefined
           ? initialScan.detectedAmount.toFixed(2).replace('.', ',')
           : ''
       );
       setBottlesInput(
-        initialScan.detectedAmount !== undefined && initialScan.detectedAmount >= 0.5
+        initialScan.detectedBottles !== undefined
+          ? String(initialScan.detectedBottles)
+          : initialScan.detectedAmount !== undefined && initialScan.detectedAmount >= 0.5
           ? String(Math.round(initialScan.detectedAmount / 0.5))
           : initialScan.detectedAmount !== undefined && initialScan.detectedAmount > 0
           ? String(Math.round(initialScan.detectedAmount / 0.05))
@@ -91,6 +144,11 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       );
       setNote('');
       setDateInput(toDateTimeLocalValue(new Date().toISOString()));
+
+      // Automatically extract store & amount via offline OCR when a photo/frame is available
+      if (initialScan.receiptImageBlob) {
+        void runReceiptOcr(initialScan.receiptImageBlob, false);
+      }
     }
   }, [isOpen, initialScan, editingVoucher, defaultStore]);
 
@@ -103,10 +161,21 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   };
 
   const addQuickAmount = (delta: number) => {
+    userTouchedAmountRef.current = true;
     const current = parseAmount(amountInput);
     const next = Math.round((current + delta) * 100) / 100;
     setAmountInput(next.toFixed(2).replace('.', ','));
   };
+
+  const handleManualOcrFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await runReceiptOcr(file, true);
+  };
+
+  const sanitizedCandidate = sanitizeBarcodeText(code);
+  const hasAimPrefix = code.trim() !== sanitizedCandidate;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,7 +188,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     const finalStore = store === 'Inny sklep' ? customStore.trim() || 'Inny sklep' : store;
     const parsedAmount = parseAmount(amountInput);
     if (parsedAmount <= 0 || parsedAmount > 5000) {
-      setFormError('Podaj poprawną kwotę zwrotu kaucji (np. 4,50 zł).');
+      setFormError('Podaj poprawną kwotę zwrotu kaucji (np. 0,50 zł lub 4,50 zł).');
       return;
     }
 
@@ -144,6 +213,14 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       aria-modal="true"
       aria-labelledby="voucher-form-title"
     >
+      <input
+        ref={ocrFileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleManualOcrFile}
+        className="hidden"
+      />
+
       <div className="w-full sm:max-w-lg max-h-[92vh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Grab handle on mobile */}
         <div className="sm:hidden pt-3 pb-1 flex justify-center">
@@ -167,24 +244,67 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
         {/* Scrollable body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
-          {/* Barcode preview */}
-          <div className="border border-[#E2E7E4] rounded-2xl p-3 bg-[#FAFBFB]">
-            <BarcodeCanvas code={code} height={58} width={1.7} displayValue={false} />
-            <div className="mt-2.5 flex items-center justify-between gap-2 px-1">
-              <span className="font-mono tabular-nums text-sm font-medium text-[#111814] truncate">
-                {formatBarcodeDisplay(code)}
-              </span>
-              <span className="text-xs text-[#526058] shrink-0">
-                {format.replace('_', '-')}
-              </span>
+          {/* Live Barcode preview + Editable code input */}
+          <div className="border border-[#E2E7E4] rounded-2xl p-3 bg-[#FAFBFB] space-y-2.5">
+            {code.trim() ? (
+              <BarcodeCanvas code={code} height={58} width={1.7} displayValue={false} />
+            ) : (
+              <div className="h-[68px] flex items-center justify-center text-xs text-[#6B7A72] bg-white rounded-xl">
+                Wpisz kod kreskowy poniżej
+              </div>
+            )}
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="voucher-code-input" className="text-xs font-medium text-[#526058]">
+                  Kod kreskowy (możesz poprawić ręcznie)
+                </label>
+                <span className="text-[11px] text-[#6B7A72]">{format.replace('_', '-')}</span>
+              </div>
+              <input
+                id="voucher-code-input"
+                type="text"
+                inputMode="text"
+                autoComplete="off"
+                spellCheck={false}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="np. 201000002000501125216299"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] bg-white font-mono tabular-nums text-sm font-medium text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F] focus:border-[#0D6E4F]"
+              />
+              {hasAimPrefix && (
+                <button
+                  type="button"
+                  onClick={() => setCode(sanitizedCandidate)}
+                  className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-[#0D6E4F] hover:underline"
+                >
+                  <Wand2 className="w-3.5 h-3.5" />
+                  <span>Usuń prefiks skanera ({sanitizedCandidate})</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {initialScan?.detectedHint && !editingVoucher && (
-            <p className="text-xs text-[#0D6E4F] font-medium">
-              {initialScan.detectedHint} — zweryfikuj kwotę przed zapisem.
-            </p>
-          )}
+          {/* OCR Status & Photo Auto-Fill Trigger */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F4F7F5] border border-[#E2E7E4] rounded-xl px-3.5 py-2.5">
+            <div className="flex items-center gap-2 min-w-0 text-xs text-[#3B4840]">
+              {ocrBusy && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0D6E4F] shrink-0" />}
+              <span className="truncate">
+                {ocrStatus ||
+                  initialScan?.detectedHint ||
+                  'Możesz automatycznie odczytać sklep i kwotę ze zdjęcia paragonu'}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={ocrBusy}
+              onClick={() => ocrFileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-[#D4DCD7] text-xs font-medium text-[#0D6E4F] hover:bg-[#EEF4F1] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+            >
+              <ImageUp className="w-3.5 h-3.5 shrink-0" />
+              <span>{ocrBusy ? 'Odczytuję...' : 'Odczytaj ze zdjęcia'}</span>
+            </button>
+          </div>
 
           {/* Duplicate warning */}
           {duplicateVoucher && !editingVoucher && (
@@ -211,7 +331,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 type="text"
                 inputMode="decimal"
                 value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
+                onChange={(e) => {
+                  userTouchedAmountRef.current = true;
+                  setAmountInput(e.target.value);
+                }}
                 placeholder="0,00"
                 className="w-full min-h-[52px] pl-4 pr-14 py-2.5 rounded-xl border border-[#D4DCD7] bg-white font-mono tabular-nums text-2xl font-semibold text-[#111814] placeholder:text-[#9CA8A1] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F] focus:border-[#0D6E4F]"
               />
@@ -240,7 +363,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
               {amountInput && (
                 <button
                   type="button"
-                  onClick={() => setAmountInput('')}
+                  onClick={() => {
+                    userTouchedAmountRef.current = true;
+                    setAmountInput('');
+                  }}
                   className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium text-[#526058] hover:text-[#111814] transition-colors whitespace-nowrap"
                 >
                   Wyczyść
@@ -259,7 +385,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                   <button
                     key={preset.name}
                     type="button"
-                    onClick={() => setStore(preset.name)}
+                    onClick={() => {
+                      userTouchedStoreRef.current = true;
+                      setStore(preset.name);
+                    }}
                     className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-xs font-medium transition-colors truncate ${
                       selected
                         ? 'bg-[#0D6E4F] border-[#0D6E4F] text-white'
@@ -276,7 +405,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
               <input
                 type="text"
                 value={customStore}
-                onChange={(e) => setCustomStore(e.target.value)}
+                onChange={(e) => {
+                  userTouchedStoreRef.current = true;
+                  setCustomStore(e.target.value);
+                }}
                 placeholder="Wpisz nazwę sklepu..."
                 className="mt-2.5 w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
               />
@@ -309,7 +441,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 max={999}
                 inputMode="numeric"
                 value={bottlesInput}
-                onChange={(e) => setBottlesInput(e.target.value)}
+                onChange={(e) => {
+                  userTouchedBottlesRef.current = true;
+                  setBottlesInput(e.target.value);
+                }}
                 placeholder="np. 12"
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] font-mono tabular-nums text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
               />

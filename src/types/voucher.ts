@@ -27,7 +27,9 @@ export interface ParsedBarcodeResult {
   format: string;
   detectedStore?: string;
   detectedAmount?: number;
+  detectedBottles?: number;
   detectedHint?: string;
+  receiptImageBlob?: Blob;
 }
 
 export interface MonthSummary {

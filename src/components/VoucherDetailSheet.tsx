@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Maximize2, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
 import type { Voucher } from '../types/voucher';
 import {
   formatBarcodeDisplay,
@@ -14,6 +14,7 @@ interface VoucherDetailSheetProps {
   voucher: Voucher | null;
   onClose: () => void;
   onToggleRedeemed: (id: string) => void;
+  onShowAtTill: () => void;
   onEdit: (voucher: Voucher) => void;
   onDelete: (id: string) => void;
 }
@@ -22,6 +23,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
   voucher,
   onClose,
   onToggleRedeemed,
+  onShowAtTill,
   onEdit,
   onDelete,
 }) => {
@@ -120,14 +122,21 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
           </div>
 
           <div
-            className={`border border-[#DCE3DF] rounded-2xl p-4 bg-white ${
+            className={`border border-[#DCE3DF] rounded-2xl p-3 bg-white ${
               isRedeemed ? 'opacity-65' : ''
             }`}
           >
-            <BarcodeCanvas code={voucher.code} format={voucher.format} height={92} width={2.1} displayValue={true} />
-            <p className="mt-2 text-center text-xs text-[#526058]">
-              Pokaż kod kasjerowi lub zeskanuj w kasie samoobsługowej
-            </p>
+            <BarcodeCanvas code={voucher.code} format={voucher.format} height={92} />
+            {!isRedeemed && (
+              <button
+                type="button"
+                onClick={onShowAtTill}
+                className="mt-3 w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#EEF4F1] text-sm font-semibold text-[#0D6E4F] hover:bg-[#E1ECE7] transition-colors"
+              >
+                <Maximize2 className="w-4 h-4 shrink-0" />
+                <span>Pokaż przy kasie</span>
+              </button>
+            )}
           </div>
 
           {/* Clean unboxed details list */}

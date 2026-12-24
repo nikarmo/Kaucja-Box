@@ -16,7 +16,6 @@ interface VoucherFormSheetProps {
   isOpen: boolean;
   initialScan?: ParsedBarcodeResult | null;
   editingVoucher?: Voucher | null;
-  defaultStore: string;
   duplicateVoucher?: Voucher;
   onClose: () => void;
   onSave: (data: {
@@ -42,14 +41,13 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   isOpen,
   initialScan,
   editingVoucher,
-  defaultStore,
   duplicateVoucher,
   onClose,
   onSave,
 }) => {
   const [code, setCode] = useState('');
   const [format, setFormat] = useState('CODE_128');
-  const [store, setStore] = useState(defaultStore);
+  const [store, setStore] = useState('');
   const [customStore, setCustomStore] = useState('');
   const [amountInput, setAmountInput] = useState('');
   const [bottlesInput, setBottlesInput] = useState('');
@@ -63,6 +61,8 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<string>('');
   const ocrFileInputRef = useRef<HTMLInputElement | null>(null);
+  // Results of an older OCR run must not land in another voucher
+  const ocrRunRef = useRef(0);
   const userTouchedStoreRef = useRef(false);
   const userTouchedAmountRef = useRef(false);
   const userTouchedBottlesRef = useRef(false);
@@ -85,12 +85,14 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     rotationDeg?: number,
     existingPromise?: ParsedBarcodeResult['pendingOcrPromise']
   ) => {
+    const run = ++ocrRunRef.current;
     setOcrBusy(true);
     setOcrStatus('Odczytywanie sklepu i kwoty ze zdjęcia...');
     try {
       const res = existingPromise
         ? await existingPromise
         : await extractReceiptDataFromBlob(blob, rotationDeg);
+      if (run !== ocrRunRef.current) return;
       const foundParts: string[] = [];
 
       if (res.store && (forceOverwrite || !userTouchedStoreRef.current)) {
@@ -117,13 +119,15 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
         setOcrStatus('');
       }
     } catch {
+      if (run !== ocrRunRef.current) return;
       setOcrStatus(forceOverwrite ? 'Nie udało się przeanalizować zdjęcia.' : '');
     } finally {
-      setOcrBusy(false);
+      if (run === ocrRunRef.current) setOcrBusy(false);
     }
   };
 
   useEffect(() => {
+    ocrRunRef.current += 1;
     if (!isOpen) return;
     setFormError('');
     setOcrStatus('');
@@ -142,10 +146,11 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       setBottlesInput(editingVoucher.bottlesCount ? String(editingVoucher.bottlesCount) : '');
       setNote(editingVoucher.note || '');
       setDateInput(toDateTimeLocalValue(editingVoucher.scannedAt));
+      const calculatedExp = calculateExpiryDate(editingVoucher.scannedAt, editingVoucher.store);
       const existingExp =
-        editingVoucher.expiresAt === undefined
-          ? calculateExpiryDate(editingVoucher.scannedAt, editingVoucher.store)
-          : editingVoucher.expiresAt;
+        editingVoucher.expiresAt === undefined ? calculatedExp : editingVoucher.expiresAt;
+      // A date taken from the receipt or typed in must survive editing other fields
+      userTouchedExpiryRef.current = existingExp !== calculatedExp;
       setExpiresAtInput(existingExp || '');
       return;
     }
@@ -154,8 +159,14 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       const cleanCode = sanitizeBarcodeText(initialScan.code, initialScan.format);
       setCode(cleanCode);
       setFormat(initialScan.format || 'CODE_128');
-      const suggestedStore = initialScan.detectedStore || defaultStore || 'Biedronka';
-      applyStoreValue(suggestedStore);
+      const suggestedStore = initialScan.detectedStore;
+      if (suggestedStore) {
+        applyStoreValue(suggestedStore);
+      } else {
+        // Never guess: the store decides how long the voucher is valid
+        setStore('');
+        setCustomStore('');
+      }
       setAmountInput(
         initialScan.detectedAmount !== undefined
           ? initialScan.detectedAmount.toFixed(2).replace('.', ',')
@@ -173,7 +184,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       setNote('');
       const nowIso = new Date().toISOString();
       setDateInput(toDateTimeLocalValue(nowIso));
-      setExpiresAtInput(calculateExpiryDate(nowIso, suggestedStore) || '');
+      setExpiresAtInput((suggestedStore && calculateExpiryDate(nowIso, suggestedStore)) || '');
 
       // Automatically extract store & amount via offline OCR when either is still missing
       const needsOcr = !initialScan.detectedStore || initialScan.detectedAmount === undefined;
@@ -186,11 +197,15 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
         );
       }
     }
-  }, [isOpen, initialScan, editingVoucher, defaultStore]);
+  }, [isOpen, initialScan, editingVoucher]);
 
   // Recalculate expiry date automatically when store or scan date changes (unless user manually edited expiry)
   useEffect(() => {
     if (!isOpen || userTouchedExpiryRef.current || expiryFromOcr) return;
+    if (!store) {
+      setExpiresAtInput('');
+      return;
+    }
     const effectiveStore = store === 'Inny sklep' ? customStore.trim() || 'Inny sklep' : store;
     const baseIso = dateInput ? new Date(dateInput).toISOString() : new Date().toISOString();
     setExpiresAtInput(calculateExpiryDate(baseIso, effectiveStore) || '');
@@ -226,6 +241,11 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     const trimmedCode = code.trim();
     if (!trimmedCode) {
       setFormError('Wpisz lub zeskanuj numer kodu kreskowego.');
+      return;
+    }
+
+    if (!store) {
+      setFormError('Wybierz sklep — od niego zależy termin ważności kuponu.');
       return;
     }
 
@@ -292,7 +312,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           {/* Live Barcode preview + Editable code input */}
           <div className="border border-[#E2E7E4] rounded-2xl p-3 bg-[#FAFBFB] space-y-2.5">
             {code.trim() ? (
-              <BarcodeCanvas code={code} format={format} height={58} width={1.7} displayValue={false} />
+              <BarcodeCanvas code={code} format={format} height={58} qrSize={140} displayValue={false} />
             ) : (
               <div className="h-[68px] flex items-center justify-center text-xs text-[#6B7A72] bg-white rounded-xl">
                 Wpisz kod kreskowy poniżej
@@ -423,6 +443,11 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           {/* Store picker */}
           <div>
             <span className="block text-sm font-medium text-[#111814] mb-2">Sklep / sieć</span>
+            {!store && !ocrBusy && (
+              <p className="-mt-1 mb-2 text-xs text-[#92400E]">
+                Nie rozpoznano sklepu — wybierz go, aby ustalić termin ważności.
+              </p>
+            )}
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {STORE_PRESETS.map((preset) => {
                 const selected = store === preset.name;
@@ -486,6 +511,8 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 <span className="text-[11px] font-medium text-[#0D6E4F]">
                   {expiryFromOcr
                     ? 'Z paragonu'
+                    : !store
+                    ? ''
                     : getStorePreset(store === 'Inny sklep' ? customStore || 'Inny sklep' : store)
                         .validityLabel}
                 </span>
@@ -501,7 +528,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 }}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
               />
-              {!expiresAtInput && (
+              {store && !expiresAtInput && (
                 <p className="mt-1 text-[11px] text-[#526058]">
                   Brak daty = kupon bezterminowy (np. Auchan, Dino)
                 </p>

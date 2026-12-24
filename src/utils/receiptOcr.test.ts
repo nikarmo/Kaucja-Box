@@ -39,6 +39,10 @@ describe('parseReceiptOcrText', () => {
     expect(parse('Kaufland', 'Regulamin: zakupy za 20,00')).toEqual({ store: 'Kaufland' });
   });
 
+  it.each(['31.02.2027', '2027-02-29', '2027-13-01'])('ignores a date that does not exist: %s', (d) => {
+    expect(parse('Netto', `Ważny do ${d}`).expiryDate).toBeUndefined();
+  });
+
   it('returns nothing for unreadable text', () => {
     expect(parse('~~ ;; ||')).toEqual({});
     expect(parse('')).toEqual({});

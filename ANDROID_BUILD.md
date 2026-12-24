@@ -38,9 +38,9 @@ Zachowaj plik `.jks` i hasła także poza GitHubem (np. w menedżerze haseł). P
 
 ## Przejście ze starego klucza debug (jednorazowo)
 
-Buildy do `b13` oraz przejściowy build z commita `d95d5bf` są podpisane kluczem, który był publicznie w repozytorium. Android nie pozwala zmienić klucza przy aktualizacji, dlatego:
+Buildy do `b13` oraz przejściowy build `b14` (commit `d95d5bf`) są podpisane kluczem, który był publicznie w repozytorium. Android nie pozwala zmienić klucza przy aktualizacji, dlatego:
 
-1. Zainstaluj na starej wersji **build przejściowy** (ten sam stary klucz, kupony zostają). Wcześniejsze wersje nie eksportują plików na Androidzie.
+1. Zainstaluj na starej wersji **build przejściowy `b14`** (ten sam stary klucz, kupony zostają). Wcześniejsze wersje nie eksportują plików na Androidzie.
 2. Zrób **Aplikacja → Kopia JSON** i sprawdź, czy plik da się otworzyć poza aplikacją.
 3. Dopiero wtedy odinstaluj aplikację i zainstaluj `-release.apk`.
 4. Wczytaj kopię przez **Aplikacja → Import JSON**.

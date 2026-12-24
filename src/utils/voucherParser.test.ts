@@ -10,7 +10,7 @@ describe('parseDepositBarcode', () => {
   it.each([
     ['Lidl GS1-128', '201000002000501125216299', 'Lidl', 0.5],
     ['Lidl RVM Systems', '2001179100019000005', 'Lidl', 0.05],
-    ['EAN-13 Lidl', '2910418006507', 'Lidl', 6.5],
+    ['EAN-13 Lidl', '2910418006502', 'Lidl', 6.5],
     ['EAN-13 with unknown store', '2100001004506', undefined, 4.5],
     ['text with amount', 'KAUFLAND KWOTA=4,50', 'Kaufland', 4.5],
   ])('%s', (_name, code, store, amount) => {

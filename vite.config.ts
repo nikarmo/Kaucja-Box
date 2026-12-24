@@ -1,13 +1,44 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import {createRequire} from 'module';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 const pkg = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')
 ) as {version?: string};
+
+const require = createRequire(import.meta.url);
+
+/** Ships the OCR engine and language data with the app, so OCR works offline. */
+function bundleOcr(): Plugin {
+  const pkgFile = (name: string, file: string) =>
+    path.join(path.dirname(require.resolve(`${name}/package.json`)), file);
+  const files: Record<string, string> = {
+    'ocr/worker.min.js': pkgFile('tesseract.js', 'dist/worker.min.js'),
+    'ocr/tesseract-core-simd-lstm.wasm.js': pkgFile('tesseract.js-core', 'tesseract-core-simd-lstm.wasm.js'),
+    'ocr/tesseract-core-lstm.wasm.js': pkgFile('tesseract.js-core', 'tesseract-core-lstm.wasm.js'),
+    'ocr/eng.traineddata': pkgFile('@tesseract.js-data/eng', '4.0.0_best_int/eng.traineddata.gz'),
+  };
+  return {
+    name: 'bundle-ocr',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const source = files[(req.url ?? '').split('?')[0].replace(/^\//, '')];
+        if (!source) return next();
+        if (source.endsWith('.js')) res.setHeader('Content-Type', 'text/javascript');
+        fs.createReadStream(source).pipe(res);
+      });
+    },
+    generateBundle() {
+      for (const [fileName, source] of Object.entries(files)) {
+        this.emitFile({type: 'asset', fileName, source: fs.readFileSync(source)});
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   const appVersion = process.env.VITE_APP_VERSION || pkg.version || '1.0.0';
@@ -30,6 +61,7 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      bundleOcr(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
@@ -67,7 +99,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}', 'ocr/eng.traineddata'],
+          // Only for old browsers without SIMD; cached on first use below
+          globIgnores: ['ocr/tesseract-core-lstm.wasm.js'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -99,7 +133,7 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/npm\/tesseract\.js.*/i,
+              urlPattern: /\/ocr\/tesseract-core-lstm\.wasm\.js$/,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'tesseract-ocr-runtime-cache',

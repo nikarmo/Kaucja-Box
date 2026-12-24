@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -13,8 +13,11 @@ import { DamagedDataNotice } from './components/DamagedDataNotice';
 import { BarcodeScanner } from './components/BarcodeScanner';
 import { MonthlyStatsView } from './components/MonthlyStatsView';
 import { AppSettingsView, OfflineIndicator, PWAInstallButton } from './components/PWAInstallPanel';
+import { TillView } from './components/TillView';
 import { VoucherDetailSheet } from './components/VoucherDetailSheet';
 import { VoucherFormSheet } from './components/VoucherFormSheet';
+import { useBackButton } from './hooks/useBackButton';
+import { useExpiryReminders } from './hooks/useExpiryReminders';
 import { SAVE_ERROR, useVouchers } from './hooks/useVouchers';
 import type { AppTab, ParsedBarcodeResult, Voucher } from './types/voucher';
 import {
@@ -31,11 +34,11 @@ import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/vouc
 export default function App() {
   const {
     vouchers,
-    lastStore,
     addVoucher,
     updateVoucher,
     toggleRedeemed,
     deleteVoucher,
+    restoreVoucher,
     findDuplicateByCode,
     loadSampleVouchers,
     importVouchersFromJSON,
@@ -54,14 +57,17 @@ export default function App() {
   const [pendingScan, setPendingScan] = useState<ParsedBarcodeResult | null>(null);
   const [editingVoucher, setEditingVoucher] = useState<Voucher | null>(null);
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showAtTill, setShowAtTill] = useState(false);
+  const [toast, setToast] = useState<{ message: string; onUndo?: () => void } | null>(null);
+  const toastTimerRef = useRef<number | undefined>(undefined);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    window.setTimeout(() => {
-      setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 2600);
+  const showToast = (message: string, onUndo?: () => void) => {
+    window.clearTimeout(toastTimerRef.current);
+    setToast({ message, onUndo });
+    toastTimerRef.current = window.setTimeout(() => setToast(null), onUndo ? 7000 : 2600);
   };
+
+  const reminders = useExpiryReminders(vouchers);
 
   const selectedVoucher = useMemo(
     () => vouchers.find((v) => v.id === selectedVoucherId) || null,
@@ -129,6 +135,7 @@ export default function App() {
       setStoreFilter('all');
       setSearchQuery('');
       setActiveTab('vouchers');
+      if (data.expiresAt) reminders.offerOnce();
       showToast(`Zapisano kupon: ${data.store} · ${formatPLN(data.amount)}`);
     }
   };
@@ -140,7 +147,35 @@ export default function App() {
     { id: 'app', label: 'Aplikacja', icon: Smartphone },
   ];
 
+  const closeForm = () => {
+    setPendingScan(null);
+    setEditingVoucher(null);
+  };
+
+  const closeDetails = () => {
+    setShowAtTill(false);
+    setSelectedVoucherId(null);
+  };
+
+  const undoTo = (voucher: Voucher) => () =>
+    showToast(restoreVoucher(voucher) ? 'Cofnięto zmianę' : SAVE_ERROR);
+
+  const handleToggleRedeemed = (voucher: Voucher) => {
+    if (!toggleRedeemed(voucher.id)) return showToast(SAVE_ERROR);
+    closeDetails();
+    showToast(
+      voucher.status === 'active' ? 'Oznaczono jako zrealizowany' : 'Przywrócono jako aktywny',
+      undoTo(voucher)
+    );
+  };
+
   const isFormOpen = Boolean(pendingScan || editingVoucher);
+  useBackButton(isFormOpen || selectedVoucher !== null || activeTab !== 'vouchers', () => {
+    if (isFormOpen) closeForm();
+    else if (selectedVoucher && showAtTill) setShowAtTill(false);
+    else if (selectedVoucher) closeDetails();
+    else setActiveTab('vouchers');
+  });
   const duplicateForPending = pendingScan ? findDuplicateByCode(pendingScan.code) : undefined;
 
   return (
@@ -641,6 +676,7 @@ export default function App() {
 
             <AppSettingsView
               vouchers={vouchers}
+              reminders={reminders}
               onImportJSON={importVouchersFromJSON}
               onLoadSamples={() => {
                 const ok = loadSampleVouchers();
@@ -690,41 +726,54 @@ export default function App() {
         isOpen={isFormOpen}
         initialScan={pendingScan}
         editingVoucher={editingVoucher}
-        defaultStore={lastStore}
         duplicateVoucher={duplicateForPending}
-        onClose={() => {
-          setPendingScan(null);
-          setEditingVoucher(null);
-        }}
+        onClose={closeForm}
         onSave={handleSaveVoucher}
       />
 
       <VoucherDetailSheet
         voucher={selectedVoucher}
-        onClose={() => setSelectedVoucherId(null)}
-        onToggleRedeemed={(id) => {
-          showToast(toggleRedeemed(id) ? 'Zmieniono status kuponu' : SAVE_ERROR);
-        }}
+        onClose={closeDetails}
+        onToggleRedeemed={() => selectedVoucher && handleToggleRedeemed(selectedVoucher)}
+        onShowAtTill={() => setShowAtTill(true)}
         onEdit={(v) => {
-          setSelectedVoucherId(null);
+          closeDetails();
           setPendingScan(null);
           setEditingVoucher(v);
         }}
         onDelete={(id) => {
-          showToast(deleteVoucher(id) ? 'Usunięto kupon' : SAVE_ERROR);
+          if (!selectedVoucher || !deleteVoucher(id)) return showToast(SAVE_ERROR);
+          showToast('Usunięto kupon', undoTo(selectedVoucher));
         }}
       />
 
+      {selectedVoucher && showAtTill && (
+        <TillView
+          voucher={selectedVoucher}
+          onClose={() => setShowAtTill(false)}
+          onRedeem={() => handleToggleRedeemed(selectedVoucher)}
+        />
+      )}
+
       {/* Non-intrusive Toast Feedback */}
-      {toastMessage && (
+      {toast && (
         <div
           role="status"
           className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto sm:max-w-sm z-50 bg-[#111814] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-3"
         >
-          <span>{toastMessage}</span>
+          <span className="flex-1">{toast.message}</span>
+          {toast.onUndo && (
+            <button
+              type="button"
+              onClick={toast.onUndo}
+              className="min-h-[36px] px-2 font-semibold text-[#7FD8B8] hover:text-white"
+            >
+              Cofnij
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setToastMessage(null)}
+            onClick={() => setToast(null)}
             aria-label="Zamknij komunikat"
             className="text-white/70 hover:text-white p-1"
           >

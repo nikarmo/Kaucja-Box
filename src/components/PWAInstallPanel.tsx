@@ -97,6 +97,11 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
 
 interface AppSettingsViewProps {
   vouchers: Voucher[];
+  reminders: {
+    supported: boolean;
+    enabled: boolean;
+    setEnabled: (enabled: boolean) => Promise<boolean>;
+  };
   onImportJSON: (text: string) => { added: number; skipped: number; error?: string };
   onLoadSamples: () => boolean;
   onClearAll: () => boolean;
@@ -104,6 +109,7 @@ interface AppSettingsViewProps {
 
 export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   vouchers,
+  reminders,
   onImportJSON,
   onLoadSamples,
   onClearAll,
@@ -111,6 +117,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   const { isInstalled, isInstallable } = usePWAInstall();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [reminderError, setReminderError] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
 
   const runExport = async (content: string, filename: string, mime: string, downloadedText: string) => {
@@ -214,6 +221,35 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           </div>
         )}
       </section>
+
+      {reminders.supported && (
+        <section className="bg-white border border-[#E2E7E4] rounded-2xl p-5 space-y-2">
+          <label className="flex items-center justify-between gap-4 min-h-[44px]">
+            <span>
+              <span className="block font-display text-base font-semibold text-[#111814]">
+                Przypomnienia o terminie ważności
+              </span>
+              <span className="block text-xs text-[#526058] mt-0.5">
+                Powiadomienie 3 dni przed końcem i w ostatnim dniu, około 10:00.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={reminders.enabled}
+              onChange={async (e) => {
+                setReminderError('');
+                if (!(await reminders.setEnabled(e.target.checked))) {
+                  setReminderError(
+                    'Android blokuje powiadomienia. Włącz je dla KaucjaBox w ustawieniach telefonu.'
+                  );
+                }
+              }}
+              className="w-6 h-6 shrink-0 accent-[#0D6E4F]"
+            />
+          </label>
+          {reminderError && <p className="text-xs font-medium text-[#991B1B]">{reminderError}</p>}
+        </section>
+      )}
 
       {/* Backup & Export */}
       <section className="bg-white border border-[#E2E7E4] rounded-2xl p-5 space-y-4">

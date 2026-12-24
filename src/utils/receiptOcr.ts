@@ -40,9 +40,30 @@ const STORE_OCR_PATTERNS: Array<{ name: string; patterns: RegExp[] }> = [
 
 let workerPromise: Promise<Worker> | null = null;
 
+// Smallest module using SIMD (from the wasm-feature-detect package)
+const SIMD_PROBE = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15,
+  253, 98, 11,
+]);
+
+/** Files bundled with the app by the `bundle-ocr` plugin in vite.config.ts. */
+function ocrAssetOptions() {
+  const base = new URL(`${import.meta.env.BASE_URL}ocr`, window.location.href).href;
+  const core = WebAssembly.validate(SIMD_PROBE)
+    ? 'tesseract-core-simd-lstm.wasm.js'
+    : 'tesseract-core-lstm.wasm.js';
+  return {
+    workerPath: `${base}/worker.min.js`,
+    corePath: `${base}/${core}`,
+    langPath: base,
+    // The file is gzipped, but Android packaging mangles assets named *.gz
+    gzip: false,
+  };
+}
+
 async function getOcrWorker(): Promise<Worker> {
   if (!workerPromise) {
-    workerPromise = createWorker('eng')
+    workerPromise = createWorker('eng', undefined, ocrAssetOptions())
       .then(async (worker) => {
         try {
           await worker.setParameters({
@@ -70,6 +91,13 @@ export function prewarmReceiptOcr(): void {
   void getOcrWorker().catch(() => {
     // Ignore prewarm failures (e.g., offline without cached tessdata yet)
   });
+}
+
+/** Returns YYYY-MM-DD, or undefined for dates that do not exist (e.g. 31.02). */
+function toIsoDate(y: string, m: string, d: string): string | undefined {
+  const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  const iso = `${y}-${m}-${d}`;
+  return date.toISOString().slice(0, 10) === iso ? iso : undefined;
 }
 
 function parsePlnNumber(raw: string): number | null {
@@ -126,19 +154,13 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
       const windowText = `${lines[i]} ${lines[i + 1] || ''}`;
       const isoMatch = windowText.match(/\b(20\d{2})[-./](\d{2})[-./](\d{2})\b/);
       if (isoMatch) {
-        const [, y, m, d] = isoMatch;
-        if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
-          result.expiryDate = `${y}-${m}-${d}`;
-          break;
-        }
+        result.expiryDate = toIsoDate(isoMatch[1], isoMatch[2], isoMatch[3]);
+        if (result.expiryDate) break;
       }
       const plMatch = windowText.match(/\b(\d{2})[-./](\d{2})[-./](20\d{2})\b/);
       if (plMatch) {
-        const [, d, m, y] = plMatch;
-        if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
-          result.expiryDate = `${y}-${m}-${d}`;
-          break;
-        }
+        result.expiryDate = toIsoDate(plMatch[3], plMatch[2], plMatch[1]);
+        if (result.expiryDate) break;
       }
     }
   }
@@ -393,6 +415,16 @@ export async function extractReceiptDataFromBlob(
     const worker = await getOcrWorker();
     const firstPass = await worker.recognize(renderOcrCanvas(angle, false, 1));
     let parsed = parseReceiptOcrText(firstPass.data.text || '');
+
+    // The estimated tilt can be wrong for a straight photo, so retry without rotation
+    if (rotationDeg === undefined && angle !== 0 && !parsed.store && parsed.amount === undefined) {
+      const straightPass = await worker.recognize(renderOcrCanvas(0, false, 1));
+      const straight = parseReceiptOcrText(straightPass.data.text || '');
+      if (straight.store || straight.amount !== undefined) {
+        parsed = straight;
+        angle = 0;
+      }
+    }
 
     // If receipt had perspective tilt so barcode angle differed slightly from text baseline,
     // refine deskew by +7° toward steeper tilt when first OCR pass missed both store & amount.

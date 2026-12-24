@@ -15,7 +15,6 @@ import {
 export const SAVE_ERROR =
   'Nie udało się zapisać zmian — pamięć aplikacji jest pełna lub zablokowana.';
 
-const LAST_STORE_KEY = 'kauciabox_last_store_v1';
 
 function createSampleVouchers(): Voucher[] {
   const now = new Date();
@@ -117,14 +116,6 @@ export function useVouchers() {
       ? initial.damagedBackups
       : [...initial.damagedBackups, initial.damagedRaw]
   );
-  const [lastStore, setLastStore] = useState<string>(() => {
-    try {
-      return localStorage.getItem(LAST_STORE_KEY) || 'Biedronka';
-    } catch {
-      return 'Biedronka';
-    }
-  });
-
   /** Persists first and shows the change only if it was really saved. */
   const commit = useCallback((next: Voucher[]): boolean => {
     if (unsavedDamageRef.current !== null) {
@@ -145,34 +136,19 @@ export function useVouchers() {
     setDamagedData([]);
   }, []);
 
-  const rememberStore = useCallback((store: string) => {
-    const clean = store.trim();
-    if (!clean) return;
-    setLastStore(clean);
-    try {
-      localStorage.setItem(LAST_STORE_KEY, clean);
-    } catch {
-      // Ignore
-    }
-  }, []);
-
   const addVoucher = useCallback(
     (input: Omit<Voucher, 'id' | 'status'>): boolean => {
       const next: Voucher = { ...input, id: createVoucherId(), status: 'active' };
-      if (!commit([next, ...currentRef.current])) return false;
-      rememberStore(input.store);
-      return true;
+      return commit([next, ...currentRef.current]);
     },
-    [commit, rememberStore]
+    [commit]
   );
 
   const updateVoucher = useCallback(
     (id: string, patch: Partial<Omit<Voucher, 'id'>>): boolean => {
-      if (!commit(currentRef.current.map((v) => (v.id === id ? { ...v, ...patch } : v)))) return false;
-      if (patch.store) rememberStore(patch.store);
-      return true;
+      return commit(currentRef.current.map((v) => (v.id === id ? { ...v, ...patch } : v)));
     },
-    [commit, rememberStore]
+    [commit]
   );
 
   const toggleRedeemed = useCallback(
@@ -193,6 +169,19 @@ export function useVouchers() {
 
   const deleteVoucher = useCallback(
     (id: string): boolean => commit(currentRef.current.filter((v) => v.id !== id)),
+    [commit]
+  );
+
+  /** Puts a voucher back exactly as it was, e.g. to undo a deletion. */
+  const restoreVoucher = useCallback(
+    (voucher: Voucher): boolean => {
+      const list = currentRef.current;
+      return commit(
+        list.some((v) => v.id === voucher.id)
+          ? list.map((v) => (v.id === voucher.id ? voucher : v))
+          : [voucher, ...list]
+      );
+    },
     [commit]
   );
 
@@ -227,11 +216,11 @@ export function useVouchers() {
 
   return {
     vouchers,
-    lastStore,
     addVoucher,
     updateVoucher,
     toggleRedeemed,
     deleteVoucher,
+    restoreVoucher,
     findDuplicateByCode,
     loadSampleVouchers,
     importVouchersFromJSON,

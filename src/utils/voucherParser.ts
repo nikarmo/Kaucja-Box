@@ -1,4 +1,5 @@
 import type { ParsedBarcodeResult, StorePreset, Voucher } from '../types/voucher';
+import { issueDateFromCode } from './issueDate';
 import { isQrFormat } from './qrMatrix';
 
 export const STORE_PRESETS: StorePreset[] = [
@@ -197,6 +198,9 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
         .replace(/^(\(\d+\)[\d()]+)$/, (m) => m.replace(/[()]/g, ''))
         .trim();
   const result: ParsedBarcodeResult = { code, format };
+
+  const issuedDate = issueDateFromCode(code);
+  if (issuedDate) result.detectedIssuedDate = issuedDate;
 
   const upper = code.toUpperCase();
 

@@ -32,6 +32,7 @@ export interface ParsedBarcodeResult {
   detectedAmount?: number;
   detectedBottles?: number;
   detectedHint?: string;
+  detectedIssuedDate?: string; // YYYY-MM-DD
   receiptImageBlob?: Blob;
   receiptRotationDeg?: number;
   pendingOcrPromise?: Promise<{
@@ -39,6 +40,7 @@ export interface ParsedBarcodeResult {
     amount?: number;
     bottlesCount?: number;
     expiryDate?: string;
+    issuedDate?: string;
     rawText: string;
   }>;
 }

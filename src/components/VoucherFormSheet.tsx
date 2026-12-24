@@ -55,6 +55,8 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   const [dateInput, setDateInput] = useState('');
   const [expiresAtInput, setExpiresAtInput] = useState('');
   const [expiryFromOcr, setExpiryFromOcr] = useState(false);
+  // Validity counts from the day the voucher was printed, when it is known
+  const [issuedDate, setIssuedDate] = useState('');
   const [formError, setFormError] = useState('');
 
   // OCR state
@@ -95,11 +97,22 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       if (run !== ocrRunRef.current) return;
       const foundParts: string[] = [];
 
-      if (res.store && (forceOverwrite || !userTouchedStoreRef.current)) {
+      // What the barcode says is more reliable than text read from a photo
+      const fromCode = forceOverwrite ? null : initialScan;
+
+      if (
+        res.store &&
+        !fromCode?.detectedStore &&
+        (forceOverwrite || !userTouchedStoreRef.current)
+      ) {
         applyStoreValue(res.store);
         foundParts.push(res.store);
       }
-      if (res.amount !== undefined && (forceOverwrite || !userTouchedAmountRef.current)) {
+      if (
+        res.amount !== undefined &&
+        fromCode?.detectedAmount === undefined &&
+        (forceOverwrite || !userTouchedAmountRef.current)
+      ) {
         setAmountInput(res.amount.toFixed(2).replace('.', ','));
         foundParts.push(formatPLN(res.amount));
       }
@@ -109,6 +122,14 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       if (res.expiryDate && (forceOverwrite || !userTouchedExpiryRef.current)) {
         setExpiresAtInput(res.expiryDate);
         setExpiryFromOcr(true);
+      } else if (
+        res.issuedDate &&
+        !fromCode?.detectedIssuedDate &&
+        (forceOverwrite || !userTouchedExpiryRef.current)
+      ) {
+        userTouchedExpiryRef.current = false;
+        setExpiryFromOcr(false);
+        setIssuedDate(res.issuedDate);
       }
 
       if (foundParts.length > 0) {
@@ -133,12 +154,14 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     setOcrStatus('');
     setOcrBusy(false);
     setExpiryFromOcr(false);
+    setIssuedDate(initialScan?.detectedIssuedDate ?? '');
     userTouchedStoreRef.current = false;
     userTouchedAmountRef.current = false;
     userTouchedBottlesRef.current = false;
     userTouchedExpiryRef.current = false;
 
     if (editingVoucher) {
+      setIssuedDate('');
       setCode(editingVoucher.code);
       setFormat(editingVoucher.format);
       applyStoreValue(editingVoucher.store);
@@ -184,11 +207,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       setNote('');
       const nowIso = new Date().toISOString();
       setDateInput(toDateTimeLocalValue(nowIso));
-      setExpiresAtInput((suggestedStore && calculateExpiryDate(nowIso, suggestedStore)) || '');
 
-      // Automatically extract store & amount via offline OCR when either is still missing
-      const needsOcr = !initialScan.detectedStore || initialScan.detectedAmount === undefined;
-      if (initialScan.receiptImageBlob && needsOcr) {
+      // The photo fills in what the code lacks: store, amount, issue or expiry date
+      if (initialScan.receiptImageBlob) {
         void runReceiptOcr(
           initialScan.receiptImageBlob,
           false,
@@ -207,9 +228,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       return;
     }
     const effectiveStore = store === 'Inny sklep' ? customStore.trim() || 'Inny sklep' : store;
-    const baseIso = dateInput ? new Date(dateInput).toISOString() : new Date().toISOString();
+    const base = issuedDate ? `${issuedDate}T12:00` : dateInput;
+    const baseIso = base ? new Date(base).toISOString() : new Date().toISOString();
     setExpiresAtInput(calculateExpiryDate(baseIso, effectiveStore) || '');
-  }, [isOpen, store, customStore, dateInput, expiryFromOcr]);
+  }, [isOpen, store, customStore, dateInput, issuedDate, expiryFromOcr]);
 
   if (!isOpen) return null;
 
@@ -497,6 +519,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 value={dateInput}
                 onChange={(e) => {
                   setExpiryFromOcr(false);
+                  setIssuedDate('');
                   setDateInput(e.target.value);
                 }}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-line-strong text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink"
@@ -514,7 +537,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                     : !store
                     ? ''
                     : getStorePreset(store === 'Inny sklep' ? customStore || 'Inny sklep' : store)
-                        .validityLabel}
+                        .validityLabel +
+                      (issuedDate && expiresAtInput && !userTouchedExpiryRef.current
+                        ? ` od ${issuedDate.split('-').reverse().join('.')}`
+                        : '')}
                 </span>
               </div>
               <input
@@ -528,6 +554,11 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 }}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-line-strong text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink"
               />
+              {expiresAtInput && expiresAtInput < toDateTimeLocalValue(new Date().toISOString()).slice(0, 10) && (
+                <p className="mt-1 text-[11px] font-medium text-danger">
+                  Ten termin już minął. Sprawdź datę na paragonie.
+                </p>
+              )}
               {store && !expiresAtInput && (
                 <p className="mt-1 text-[11px] text-muted">
                   Brak daty = kupon bezterminowy (np. Auchan, Dino)

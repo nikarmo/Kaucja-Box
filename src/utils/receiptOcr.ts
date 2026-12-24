@@ -1,11 +1,14 @@
 import { createWorker, type Worker } from 'tesseract.js';
 import { estimateBarcodeDeskewAngles } from './barcodeDecoder';
+import { toIsoDate } from './dates';
+import { findIssueDate } from './issueDate';
 
 export interface ReceiptOcrResult {
   store?: string;
   amount?: number;
   bottlesCount?: number;
   expiryDate?: string; // YYYY-MM-DD if explicitly printed on receipt
+  issuedDate?: string; // YYYY-MM-DD the voucher was printed
   rawText: string;
 }
 
@@ -94,13 +97,6 @@ export function prewarmReceiptOcr(): void {
   });
 }
 
-/** Returns YYYY-MM-DD, or undefined for dates that do not exist (e.g. 31.02). */
-function toIsoDate(y: string, m: string, d: string): string | undefined {
-  const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
-  const iso = `${y}-${m}-${d}`;
-  return date.toISOString().slice(0, 10) === iso ? iso : undefined;
-}
-
 function parsePlnNumber(raw: string): number | null {
   const normalized = raw.replace(/\s+/g, '').replace(',', '.');
   const val = Number.parseFloat(normalized);
@@ -165,6 +161,9 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
       }
     }
   }
+
+  const issuedDate = findIssueDate(cleanText, result.expiryDate);
+  if (issuedDate) result.issuedDate = issuedDate;
 
   // 3. Detect refund amount (explicitly ignore T&C lines like "zakupy za 2 zł + wartość" or dates/NIPs)
   const isBoilerplateLine = (line: string) =>
@@ -453,6 +452,7 @@ export async function extractReceiptDataFromBlob(
         amount: invParsed.amount,
         bottlesCount: parsed.bottlesCount ?? invParsed.bottlesCount,
         expiryDate: parsed.expiryDate ?? invParsed.expiryDate,
+        issuedDate: parsed.issuedDate ?? invParsed.issuedDate,
         rawText: `${parsed.rawText}\n${invParsed.rawText}`.trim(),
       };
     }

@@ -43,11 +43,18 @@ export function findIssueDate(
 }
 
 /**
- * Aldi prints the date and time inside the code:
+ * Aldi prints the voucher data inside the code:
  * 0114610324 251201 093940 000050 = voucher 0324, 2025-12-01 09:39:40, 0,50 zł.
  */
-export function issueDateFromCode(code: string, now = new Date()): string | undefined {
-  const m = code.match(/^01\d{8}(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\d{6}$/);
+export function parseAldiCode(
+  code: string,
+  now = new Date()
+): { issuedDate: string; amount?: number } | undefined {
+  const m = code.match(/^01\d{8}(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{6})$/);
   if (!m || !hasRealTime(m[4], m[5], m[6])) return undefined;
-  return plausible(toIsoDate(`20${m[1]}`, m[2], m[3]), now);
+  const issuedDate = plausible(toIsoDate(`20${m[1]}`, m[2], m[3]), now);
+  if (!issuedDate) return undefined;
+  const grosze = Number(m[7]);
+  const valid = grosze >= 5 && grosze <= 50000 && grosze % 5 === 0;
+  return valid ? { issuedDate, amount: grosze / 100 } : { issuedDate };
 }

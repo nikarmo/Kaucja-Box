@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findIssueDate, issueDateFromCode } from './issueDate';
+import { findIssueDate, parseAldiCode } from './issueDate';
 
 const now = new Date(2026, 11, 24, 12);
 const find = (text: string, expiry?: string) => findIssueDate(text, expiry, now);
@@ -30,9 +30,13 @@ describe('findIssueDate', () => {
   });
 });
 
-describe('issueDateFromCode', () => {
-  it('reads the date in an Aldi code', () => {
-    expect(issueDateFromCode('0114610324251201093940000050', now)).toBe('2025-12-01');
+describe('parseAldiCode', () => {
+  it('reads the date and amount', () => {
+    expect(parseAldiCode('0114610324251201093940000050', now)).toEqual({
+      issuedDate: '2025-12-01',
+      amount: 0.5,
+    });
+    expect(parseAldiCode('0114610324251201093940000051', now)).toEqual({ issuedDate: '2025-12-01' });
   });
 
   it('ignores other codes and impossible dates', () => {
@@ -42,7 +46,7 @@ describe('issueDateFromCode', () => {
       '9826047464601176864875100509',
       '201000002000501125216299',
     ]) {
-      expect(issueDateFromCode(code, now)).toBeUndefined();
+      expect(parseAldiCode(code, now)).toBeUndefined();
     }
   });
 });

@@ -29,6 +29,7 @@ export interface ParsedBarcodeResult {
   code: string;
   format: string;
   detectedStore?: string;
+  storeIsGuess?: boolean; // the receipt text may replace detectedStore
   detectedAmount?: number;
   detectedBottles?: number;
   detectedHint?: string;

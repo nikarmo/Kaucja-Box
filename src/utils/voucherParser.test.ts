@@ -29,6 +29,15 @@ describe('parseDepositBarcode', () => {
     }
   );
 
+  it('reads everything from an Aldi code', () => {
+    expect(parseDepositBarcode('0114610324251201093940000050')).toMatchObject({
+      detectedStore: 'Aldi',
+      storeIsGuess: true,
+      detectedAmount: 0.5,
+      detectedIssuedDate: '2025-12-01',
+    });
+  });
+
   it('does not take a mistyped or unrelated code for a voucher', () => {
     for (const code of ['9826047464601176864875100508', '5901234123457']) {
       const result = parseDepositBarcode(code);

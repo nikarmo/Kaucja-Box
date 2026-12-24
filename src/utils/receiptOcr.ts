@@ -42,6 +42,8 @@ const STORE_OCR_PATTERNS: Array<{ name: string; patterns: RegExp[] }> = [
   { name: 'Rossmann', patterns: [/rossmann/i] },
 ];
 
+const OCR_LONG_SIDE = 1300;
+
 let workerPromise: Promise<Worker> | null = null;
 
 // Smallest module using SIMD (from the wasm-feature-detect package)
@@ -371,15 +373,9 @@ export async function extractReceiptDataFromBlob(
 
     const baseImgData = bctx.getImageData(0, 0, w, h);
 
-    // Determine deskew angle: use provided angle from barcode decoder, or auto-estimate via Sobel
-    let angle = rotationDeg ?? 0;
-    if (rotationDeg === undefined) {
-      const peaks = estimateBarcodeDeskewAngles(baseImgData);
-      const best = peaks.find((a) => Math.abs(a) >= 7 && Math.abs(a) <= 48);
-      if (best !== undefined) {
-        angle = best;
-      }
-    }
+    // Use the angle from the barcode decoder, or estimate it from the image
+    const peaks = estimateBarcodeDeskewAngles(baseImgData);
+    let angle = rotationDeg ?? peaks.find((a) => Math.abs(a) >= 7 && Math.abs(a) <= 48) ?? 0;
 
     // Locate bright paper bounds to skip noisy background (carpet, basket, hand)
     const paperCrop = findReceiptPaperCrop(baseImgData);
@@ -388,9 +384,14 @@ export async function extractReceiptDataFromBlob(
     const sw = paperCrop ? paperCrop.w : w;
     const sh = paperCrop ? paperCrop.h : h;
 
+    // Cut the paper out of the original photo, so a receipt that is small in the frame
+    // keeps readable text
+    const cropToOriginal = img.naturalWidth / w;
+    const ocrScale = Math.min(Math.max(1, cropToOriginal), OCR_LONG_SIDE / Math.max(sw, sh));
+
     const renderOcrCanvas = (deg: number, invert = false, scaleFactor = 1): HTMLCanvasElement => {
-      const dw = Math.max(1, Math.round(sw * scaleFactor));
-      const dh = Math.max(1, Math.round(sh * scaleFactor));
+      const dw = Math.max(1, Math.round(sw * ocrScale * scaleFactor));
+      const dh = Math.max(1, Math.round(sh * ocrScale * scaleFactor));
       const rad = (deg * Math.PI) / 180;
       const cos = Math.abs(Math.cos(rad));
       const sin = Math.abs(Math.sin(rad));
@@ -412,34 +413,51 @@ export async function extractReceiptDataFromBlob(
       ctx.filter = invert
         ? 'grayscale(100%) invert(100%) contrast(150%)'
         : 'grayscale(100%) contrast(135%)';
-      ctx.drawImage(baseCanvas, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(
+        img,
+        sx * cropToOriginal,
+        sy * cropToOriginal,
+        sw * cropToOriginal,
+        sh * cropToOriginal,
+        -dw / 2,
+        -dh / 2,
+        dw,
+        dh
+      );
       return canvas;
     };
 
     const worker = await getOcrWorker();
-    const firstPass = await worker.recognize(renderOcrCanvas(angle, false, 1));
-    let parsed = parseReceiptOcrText(firstPass.data.text || '');
+    const readAt = async (deg: number) => {
+      const { data } = await worker.recognize(renderOcrCanvas(deg));
+      return parseReceiptOcrText(data.text || '');
+    };
+    let parsed = await readAt(angle);
 
-    // The estimated tilt can be wrong for a straight photo, so retry without rotation
-    // and keep whichever pass found more
-    if (rotationDeg === undefined && angle !== 0 && countKeyFields(parsed) < 2) {
-      const straightPass = await worker.recognize(renderOcrCanvas(0, false, 1));
-      const straight = parseReceiptOcrText(straightPass.data.text || '');
-      if (countKeyFields(straight) > countKeyFields(parsed)) {
-        parsed = straight;
-        angle = 0;
+    // Keeps the result of another angle only when it finds more
+    const tryAngle = async (deg: number) => {
+      const next = await readAt(deg);
+      if (countKeyFields(next) > countKeyFields(parsed)) {
+        parsed = next;
+        angle = deg;
       }
+    };
+
+    // The estimated tilt can be wrong for a straight photo
+    if (rotationDeg === undefined && angle !== 0 && countKeyFields(parsed) < 2) await tryAngle(0);
+
+    // Perspective can make the text tilt more than the barcode
+    if (countKeyFields(parsed) === 0 && Math.abs(angle) >= 6 && Math.abs(angle) <= 45) {
+      await tryAngle(angle + Math.sign(angle) * 7);
     }
 
-    // If receipt had perspective tilt so barcode angle differed slightly from text baseline,
-    // refine deskew by +7° toward steeper tilt when first OCR pass missed both store & amount.
-    if (!parsed.store && parsed.amount === undefined && Math.abs(angle) >= 6 && Math.abs(angle) <= 45) {
-      const refinedAngle = angle + Math.sign(angle) * 7;
-      const secondPass = await worker.recognize(renderOcrCanvas(refinedAngle, false, 1));
-      const refined = parseReceiptOcrText(secondPass.data.text || '');
-      if (refined.store || refined.amount !== undefined || refined.bottlesCount !== undefined) {
-        parsed = refined;
-        angle = refinedAngle;
+    // Photo taken sideways or upside down
+    if (countKeyFields(parsed) === 0) {
+      const side = peaks.find((a) => Math.abs(a) > 48 && Math.abs(a) < 87) ?? 90;
+      for (const deg of [side, side - 180, angle + 180]) {
+        await tryAngle(deg);
+        if (countKeyFields(parsed) > 0) break;
       }
     }
 

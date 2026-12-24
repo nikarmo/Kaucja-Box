@@ -102,7 +102,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
       if (
         res.store &&
-        !fromCode?.detectedStore &&
+        (!fromCode?.detectedStore || fromCode.storeIsGuess) &&
         (forceOverwrite || !userTouchedStoreRef.current)
       ) {
         applyStoreValue(res.store);

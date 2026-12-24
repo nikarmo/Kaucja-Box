@@ -1,4 +1,4 @@
-name: Build Android APK (KaucjaBox)
+name: Build Android APK (Kaucjusz)
 
 on:
   push:
@@ -149,11 +149,11 @@ jobs:
           if [[ "$HAS_KEYSTORE" == "true" ]]; then
             (cd android && ./gradlew assembleRelease --no-daemon)
             SRC_APK="android/app/build/outputs/apk/release/app-release.apk"
-            OUT_APK="release-artifacts/KaucjaBox-${FILE_VERSION}-release.apk"
+            OUT_APK="release-artifacts/Kaucjusz-${FILE_VERSION}-release.apk"
           else
             (cd android && ./gradlew assembleDebug --no-daemon)
             SRC_APK="android/app/build/outputs/apk/debug/app-debug.apk"
-            OUT_APK="release-artifacts/KaucjaBox-${FILE_VERSION}-debug.apk"
+            OUT_APK="release-artifacts/Kaucjusz-${FILE_VERSION}-debug.apk"
           fi
 
           if [ ! -f "$SRC_APK" ]; then
@@ -179,7 +179,7 @@ jobs:
       - name: Udostępnij artefakt APK w GitHub Actions
         uses: actions/upload-artifact@v7
         with:
-          name: KaucjaBox-android-${{ steps.version.outputs.file_version }}
+          name: Kaucjusz-android-${{ steps.version.outputs.file_version }}
           path: ${{ steps.build_apk.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30
@@ -197,7 +197,7 @@ jobs:
             gh release upload "$TAG_NAME" "$APK_PATH" --clobber
           else
             gh release create "$TAG_NAME" "$APK_PATH" \
-              --title "KaucjaBox ${TAG_NAME}" \
+              --title "Kaucjusz ${TAG_NAME}" \
               --notes "Wersja ${TAG_NAME} (versionCode: ${VERSION_CODE}, wariant: ${APK_VARIANT})." \
               --generate-notes
           fi

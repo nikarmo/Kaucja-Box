@@ -56,7 +56,7 @@ function patchBuildGradle() {
             if (persistentB64.exists()) {
                 def decodedKeystore = new File(
                     System.getProperty("java.io.tmpdir"),
-                    "kauciabox-persistent-debug.keystore"
+                    "kaucjusz-persistent-debug.keystore"
                 )
                 def expectedBytes = java.util.Base64.getMimeDecoder().decode(persistentB64.text)
                 if (!decodedKeystore.exists() || !java.util.Arrays.equals(decodedKeystore.bytes, expectedBytes)) {
@@ -107,7 +107,7 @@ function patchBuildGradle() {
   }
 }
 
-// 3. Generate native KaucjaBox launcher icons (PNGs + adaptive background color)
+// 3. Generate native Kaucjusz launcher icons (PNGs + adaptive background color)
 function crc32(buf) {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i++) {
@@ -251,7 +251,7 @@ function patchIcons() {
     `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0D6E4F</color>\n</resources>\n`,
     'utf8'
   );
-  console.log('Wygenerowano natywne ikony Androida dla KaucjaBox.');
+  console.log('Wygenerowano natywne ikony Androida dla Kaucjusza.');
 }
 
 patchManifest();

@@ -18,7 +18,7 @@ export const DamagedDataNotice: React.FC<DamagedDataNoticeProps> = ({ data, onDi
       const stamp = new Date().toISOString().slice(0, 10);
       const outcome = await exportTextFile(
         data.join('\n\n'),
-        `kauciabox-uszkodzone-dane-${stamp}.txt`,
+        `kaucjusz-uszkodzone-dane-${stamp}.txt`,
         'text/plain;charset=utf-8;'
       );
       if (outcome !== 'cancelled') setExported(true);

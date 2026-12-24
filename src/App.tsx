@@ -191,7 +191,7 @@ export default function App() {
             onClick={() => setActiveTab('vouchers')}
             className="font-display text-xl font-bold tracking-tight text-ink whitespace-nowrap shrink-0"
           >
-            KaucjaBox
+            Kaucjusz
           </button>
 
           <nav className="flex items-center gap-7 text-sm font-medium text-muted" aria-label="Nawigacja główna">
@@ -235,7 +235,7 @@ export default function App() {
             onClick={() => setActiveTab('vouchers')}
             className="font-display text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0"
           >
-            KaucjaBox
+            Kaucjusz
           </button>
 
           <div className="flex items-center gap-2 shrink-0">

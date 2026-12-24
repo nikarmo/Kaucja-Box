@@ -67,8 +67,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: basePath,
-          name: 'KaucjaBox — Skaner kuponów kaucyjnych',
-          short_name: 'KaucjaBox',
+          name: 'Kaucjusz — Skaner kuponów kaucyjnych',
+          short_name: 'Kaucjusz',
           description: 'Skanuj i zapisuj kody kreskowe z automatów kaucyjnych oraz podsumowuj miesięczne zwroty kaucji.',
           theme_color: '#0D6E4F',
           background_color: '#F6F8F7',

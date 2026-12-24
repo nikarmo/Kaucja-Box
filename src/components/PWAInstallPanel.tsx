@@ -77,7 +77,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
               <ol className="text-sm text-muted space-y-2 list-decimal list-inside leading-relaxed">
                 <li>Kliknij przycisk <strong>Udostępnij</strong> na dolnym pasku Safari.</li>
                 <li>Przewiń w dół i wybierz <strong>Do ekranu początkowego</strong>.</li>
-                <li>Potwierdź przyciskiem <strong>Dodaj</strong> — ikona KaucjaBox pojawi się jak zwykła aplikacja.</li>
+                <li>Potwierdź przyciskiem <strong>Dodaj</strong> — ikona Kaucjusza pojawi się jak zwykła aplikacja.</li>
               </ol>
               <button
                 type="button"
@@ -154,7 +154,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
     const dateStamp = new Date().toISOString().slice(0, 10);
     void runExport(
       csv,
-      `kauciabox-kupony-${dateStamp}.csv`,
+      `kaucjusz-kupony-${dateStamp}.csv`,
       'text/csv;charset=utf-8;',
       'Pobrano zestawienie w formacie CSV (Excel).'
     );
@@ -165,7 +165,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
     const dateStamp = new Date().toISOString().slice(0, 10);
     void runExport(
       payload,
-      `kauciabox-kopia-${dateStamp}.json`,
+      `kaucjusz-kopia-${dateStamp}.json`,
       'application/json',
       'Zapisano kopię zapasową JSON na urządzeniu.'
     );
@@ -202,7 +202,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
               Aplikacja na telefon Android (PWA / Offline)
             </h2>
             <p className="text-sm text-muted leading-relaxed">
-              KaucjaBox działa w trybie samodzielnej aplikacji bez przeglądarki i zapisuje wszystkie kupony lokalnie w pamięci telefonu — nawet bez dostępu do internetu w sklepie.
+              Kaucjusz działa w trybie samodzielnej aplikacji bez przeglądarki i zapisuje wszystkie kupony lokalnie w pamięci telefonu — nawet bez dostępu do internetu w sklepie.
             </p>
           </div>
         </div>
@@ -274,7 +274,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
                 setReminderError('');
                 if (!(await reminders.setEnabled(e.target.checked))) {
                   setReminderError(
-                    'Android blokuje powiadomienia. Włącz je dla KaucjaBox w ustawieniach telefonu.'
+                    'Android blokuje powiadomienia. Włącz je dla Kaucjusza w ustawieniach telefonu.'
                   );
                 }
               }}

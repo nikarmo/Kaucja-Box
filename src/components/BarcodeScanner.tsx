@@ -554,9 +554,9 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       </div>
 
       {mode === 'camera' ? (
-        <div data-theme="light" className="bg-[#0F1512] border border-[#222E28] rounded-2xl overflow-hidden shadow-sm">
+        <div data-theme="light" className="bg-camera border border-camera-line rounded-2xl overflow-hidden shadow-sm">
           {/* Tall full-frame portrait camera preview */}
-          <div className="relative bg-[#0F1512] aspect-[3/4] max-h-[64vh] w-full overflow-hidden flex items-center justify-center">
+          <div className="relative bg-camera aspect-[3/4] max-h-[64vh] w-full overflow-hidden flex items-center justify-center">
             <video
               ref={videoRef}
               playsInline
@@ -572,7 +572,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
               <img
                 src={capturedPreviewUrl}
                 alt="Zrobione zdjęcie kuponu"
-                className="absolute inset-0 w-full h-full object-contain bg-[#0F1512]"
+                className="absolute inset-0 w-full h-full object-contain bg-camera"
               />
             )}
 
@@ -639,7 +639,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
             {/* Analyzing photo overlay */}
             {photoBusy && (
               <div className="absolute inset-0 bg-black/55 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 p-6 text-white text-center">
-                <Loader2 className="w-9 h-9 animate-spin text-[#34D399]" />
+                <Loader2 className="w-9 h-9 animate-spin text-camera-accent" />
                 <p className="text-sm font-medium">Odczytywanie kodu z kuponu...</p>
               </div>
             )}
@@ -674,15 +674,15 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
 
             {/* Loading Camera Overlay */}
             {cameraState === 'starting' && !capturedPreviewUrl && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0F1512] text-white/80 gap-3 p-6">
-                <Camera className="w-8 h-8 text-[#34D399]" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-camera text-white/80 gap-3 p-6">
+                <Camera className="w-8 h-8 text-camera-accent" />
                 <p className="text-sm font-medium">Uruchamianie aparatu...</p>
               </div>
             )}
 
             {/* Camera Error Overlay */}
             {cameraState === 'error' && !capturedPreviewUrl && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#141C18] text-white p-6 text-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-camera-alt text-white p-6 text-center">
                 <CameraOff className="w-8 h-8 text-white/60 mb-3" />
                 <p className="text-sm text-white/85 max-w-xs leading-relaxed">
                   {errorMessage}
@@ -719,7 +719,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex flex-col items-center justify-center gap-1 min-h-[52px] min-w-[68px] px-2.5 py-1.5 rounded-xl text-white/85 hover:bg-white/10 active:scale-95 transition-all disabled:opacity-50"
               >
-                <ImageUp className="w-5 h-5 text-[#34D399]" />
+                <ImageUp className="w-5 h-5 text-camera-accent" />
                 <span className="text-[11px] font-medium">Galeria</span>
               </button>
             </div>
@@ -753,7 +753,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                 }`}
               >
                 {autoScan ? (
-                  <Zap className="w-5 h-5 text-[#A7F3D0]" />
+                  <Zap className="w-5 h-5 text-camera-accent-soft" />
                 ) : (
                   <ScanBarcode className="w-5 h-5" />
                 )}

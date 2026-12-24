@@ -8,6 +8,11 @@
 
 /* `inline` keeps the variables live, so [data-theme] also works on a part of the page */
 @theme inline {
+  --color-camera: var(--c-camera);
+  --color-camera-alt: var(--c-camera-alt);
+  --color-camera-line: var(--c-camera-line);
+  --color-camera-accent: var(--c-camera-accent);
+  --color-camera-accent-soft: var(--c-camera-accent-soft);
   --color-ink: var(--c-ink);
   --color-ink-soft: var(--c-ink-soft);
   --color-muted: var(--c-muted);
@@ -44,6 +49,11 @@
 :root,
 [data-theme='light'] {
   color-scheme: light;
+  --c-camera: #0F1512;
+  --c-camera-alt: #141C18;
+  --c-camera-line: #222E28;
+  --c-camera-accent: #34D399;
+  --c-camera-accent-soft: #A7F3D0;
   --c-ink: #111814;
   --c-ink-soft: #3B4840;
   --c-muted: #526058;
@@ -110,6 +120,19 @@
   --c-warn-strong: #FBBF24;
   --c-warn-soft: #33270D;
   --c-warn-line: #6B5215;
+}
+
+/* Camera and code views keep their own look, but share the dark theme's green */
+[data-theme='dark'] [data-theme='light'] {
+  --c-brand: #35664E;
+  --c-brand-hover: #2B5541;
+  --c-brand-ink: #35664E;
+  --c-inverse: #1A1D20;
+  --c-camera: #101214;
+  --c-camera-alt: #1A1D20;
+  --c-camera-line: #2C3135;
+  --c-camera-accent: #9CC5AE;
+  --c-camera-accent-soft: #CFE3D7;
 }
 
 @layer base {

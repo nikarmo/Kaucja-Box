@@ -2,8 +2,6 @@ import { useMemo, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Plus,
   ReceiptText,
   ScanBarcode,
@@ -11,26 +9,24 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
+import { DamagedDataNotice } from './components/DamagedDataNotice';
 import { BarcodeScanner } from './components/BarcodeScanner';
 import { MonthlyStatsView } from './components/MonthlyStatsView';
 import { AppSettingsView, OfflineIndicator, PWAInstallButton } from './components/PWAInstallPanel';
 import { VoucherDetailSheet } from './components/VoucherDetailSheet';
 import { VoucherFormSheet } from './components/VoucherFormSheet';
-import { useVouchers } from './hooks/useVouchers';
+import { SAVE_ERROR, useVouchers } from './hooks/useVouchers';
 import type { AppTab, ParsedBarcodeResult, Voucher } from './types/voucher';
 import {
   formatBarcodeDisplay,
   formatDateTimePL,
-  formatMonthLabel,
   formatPLN,
   getCurrentMonthKey,
   getMonthKey,
   getStorePreset,
   getVoucherExpiryInfo,
-  shiftMonthKey,
 } from './utils/voucherParser';
-
-type StatusFilter = 'all' | 'active' | 'redeemed';
+import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
 
 export default function App() {
   const {
@@ -44,11 +40,13 @@ export default function App() {
     loadSampleVouchers,
     importVouchersFromJSON,
     clearAllVouchers,
+    damagedData,
+    discardDamagedData,
   } = useVouchers();
 
   const [activeTab, setActiveTab] = useState<AppTab>('vouchers');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const [storeFilter, setStoreFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -70,61 +68,30 @@ export default function App() {
     [vouchers, selectedVoucherId]
   );
 
-  // Vouchers for the currently selected month
-  const monthVouchers = useMemo(
-    () =>
-      vouchers
-        .filter((v) => getMonthKey(v.scannedAt) === selectedMonth)
-        .sort((a, b) => new Date(b.scannedAt).getTime() - new Date(a.scannedAt).getTime()),
-    [vouchers, selectedMonth]
+  // Wallet view spans all months; monthly figures live in the stats tab
+  const summary = useMemo(() => summarizeVouchers(vouchers), [vouchers]);
+  const listedVouchers = useMemo(
+    () => listVouchers(vouchers, statusFilter),
+    [vouchers, statusFilter]
   );
 
-  // Monthly summary metrics
-  const monthSummary = useMemo(() => {
-    let totalAmount = 0;
-    let activeAmount = 0;
-    let redeemedAmount = 0;
-    let activeCount = 0;
-    let redeemedCount = 0;
-
-    for (const v of monthVouchers) {
-      totalAmount += v.amount;
-      if (v.status === 'active') {
-        activeAmount += v.amount;
-        activeCount += 1;
-      } else {
-        redeemedAmount += v.amount;
-        redeemedCount += 1;
-      }
-    }
-
-    return {
-      totalAmount,
-      activeAmount,
-      redeemedAmount,
-      count: monthVouchers.length,
-      activeCount,
-      redeemedCount,
-    };
-  }, [monthVouchers]);
-
-  // Distinct stores present in selected month (for store breakdown / quick filter)
-  const monthStores = useMemo(() => {
+  // Stores present in the current list (breakdown / quick filter)
+  const listedStores = useMemo(() => {
     const map = new Map<string, { store: string; amount: number; count: number }>();
-    for (const v of monthVouchers) {
+    for (const v of listedVouchers) {
       const cur = map.get(v.store) || { store: v.store, amount: 0, count: 0 };
       cur.amount += v.amount;
       cur.count += 1;
       map.set(v.store, cur);
     }
     return Array.from(map.values()).sort((a, b) => b.amount - a.amount);
-  }, [monthVouchers]);
+  }, [listedVouchers]);
+  const listedTotal = listedStores.reduce((sum, s) => sum + s.amount, 0);
 
   // Filtered list
   const filteredVouchers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return monthVouchers.filter((v) => {
-      if (statusFilter !== 'all' && v.status !== statusFilter) return false;
+    return listedVouchers.filter((v) => {
       if (storeFilter !== 'all' && v.store !== storeFilter) return false;
       if (q) {
         const hay = `${v.store} ${v.code} ${v.note || ''}`.toLowerCase();
@@ -132,7 +99,7 @@ export default function App() {
       }
       return true;
     });
-  }, [monthVouchers, statusFilter, storeFilter, searchQuery]);
+  }, [listedVouchers, storeFilter, searchQuery]);
 
   const handleBarcodeDetected = (result: ParsedBarcodeResult) => {
     setEditingVoucher(null);
@@ -150,22 +117,20 @@ export default function App() {
     expiresAt: string | null;
   }) => {
     if (editingVoucher) {
-      updateVoucher(editingVoucher.id, data);
+      if (!updateVoucher(editingVoucher.id, data)) return showToast(SAVE_ERROR);
       setEditingVoucher(null);
       setSelectedMonth(getMonthKey(data.scannedAt));
       showToast(`Zaktualizowano kupon (${data.store} · ${formatPLN(data.amount)})`);
     } else {
-      addVoucher(data);
+      if (!addVoucher(data)) return showToast(SAVE_ERROR);
       setPendingScan(null);
       setSelectedMonth(getMonthKey(data.scannedAt));
+      setStatusFilter('active');
+      setStoreFilter('all');
+      setSearchQuery('');
       setActiveTab('vouchers');
       showToast(`Zapisano kupon: ${data.store} · ${formatPLN(data.amount)}`);
     }
-  };
-
-  const handleSelectMonth = (nextMonth: string) => {
-    setSelectedMonth(nextMonth);
-    setStoreFilter('all');
   };
 
   const navItems: Array<{ id: AppTab; label: string; icon: typeof ReceiptText }> = [
@@ -256,66 +221,41 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left / Main Column: Monthly Summary + Voucher List */}
             <div className="lg:col-span-8 space-y-5">
-              {/* Monthly Summary Hero Card */}
+              {damagedData.length > 0 && (
+                <DamagedDataNotice data={damagedData} onDiscard={discardDamagedData} />
+              )}
+
+              {/* Wallet Summary Hero Card */}
               <section className="bg-white border border-[#E2E7E4] rounded-2xl p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#EEF2EF]">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectMonth(shiftMonthKey(selectedMonth, -1))}
-                    aria-label="Poprzedni miesiąc"
-                    className="min-h-[44px] min-w-[44px] -ml-2 flex items-center justify-center rounded-xl text-[#111814] hover:bg-[#F2F5F3] transition-colors"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-
-                  <div className="text-center min-w-0">
-                    <p className="text-xs font-medium text-[#526058]">Podsumowanie miesiąca</p>
-                    <h1 className="font-display text-lg sm:text-xl font-bold text-[#111814] truncate">
-                      {formatMonthLabel(selectedMonth)}
-                    </h1>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSelectMonth(shiftMonthKey(selectedMonth, 1))}
-                    aria-label="Następny miesiąc"
-                    className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-[#111814] hover:bg-[#F2F5F3] transition-colors"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <div className="pt-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                    <p className="text-xs font-medium text-[#526058]">
-                      Łączna suma zwrotów w wybranym miesiącu
-                    </p>
+                    <h1 className="text-sm font-medium text-[#526058]">Do odebrania</h1>
                     <p className="mt-1 font-display text-4xl sm:text-5xl font-bold tabular-nums tracking-tight text-[#0D6E4F]">
-                      {formatPLN(monthSummary.totalAmount)}
+                      {formatPLN(summary.usableAmount)}
                     </p>
                     <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-[#526058] tabular-nums">
                       <span>
-                        <strong className="font-semibold text-[#111814]">{monthSummary.count}</strong>{' '}
-                        {monthSummary.count === 1
-                          ? 'skan'
-                          : monthSummary.count >= 2 && monthSummary.count <= 4
-                          ? 'skany'
-                          : 'skanów'}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        Do odebrania:{' '}
-                        <strong className="font-semibold text-[#111814]">
-                          {formatPLN(monthSummary.activeAmount)}
-                        </strong>
+                        Ważne kupony:{' '}
+                        <strong className="font-semibold text-[#111814]">{summary.usableCount}</strong>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
                         Zrealizowane:{' '}
                         <strong className="font-semibold text-[#111814]">
-                          {formatPLN(monthSummary.redeemedAmount)}
+                          {formatPLN(summary.redeemedAmount)}
                         </strong>
                       </span>
+                      {summary.expiredAmount > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            Przeterminowane:{' '}
+                            <strong className="font-semibold text-[#B91C1C]">
+                              {formatPLN(summary.expiredAmount)}
+                            </strong>
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -335,9 +275,9 @@ export default function App() {
                 <div className="grid grid-cols-3 gap-1 p-1 bg-[#EAEFED] rounded-xl shrink-0">
                   {(
                     [
-                      { id: 'all', label: `Wszystkie (${monthSummary.count})` },
-                      { id: 'active', label: `Aktywne (${monthSummary.activeCount})` },
-                      { id: 'redeemed', label: `Użyte (${monthSummary.redeemedCount})` },
+                      { id: 'active', label: `Aktywne (${summary.activeCount})` },
+                      { id: 'redeemed', label: `Użyte (${summary.redeemedCount})` },
+                      { id: 'all', label: `Wszystkie (${summary.count})` },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -403,13 +343,17 @@ export default function App() {
                     </div>
                     <div className="space-y-1 max-w-sm mx-auto">
                       <h2 className="font-display text-base font-semibold text-[#111814]">
-                        {monthVouchers.length === 0
-                          ? `Brak kuponów w miesiącu ${formatMonthLabel(selectedMonth)}`
+                        {vouchers.length === 0
+                          ? 'Brak zapisanych kuponów'
+                          : listedVouchers.length === 0
+                          ? statusFilter === 'active'
+                            ? 'Brak aktywnych kuponów'
+                            : 'Brak użytych kuponów'
                           : 'Brak kuponów spełniających kryteria'}
                       </h2>
                       <p className="text-sm text-[#526058]">
-                        {monthVouchers.length === 0
-                          ? 'Zeskanuj kod kreskowy z automatu kaucyjnego, aby zapisać go w portfelu i zliczać miesięczne zwroty.'
+                        {listedVouchers.length === 0
+                          ? 'Zeskanuj kod kreskowy z automatu kaucyjnego, aby zapisać go w portfelu.'
                           : 'Zmień filtr statusu lub wyczyść wyszukiwanie.'}
                       </p>
                     </div>
@@ -426,8 +370,9 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => {
-                            loadSampleVouchers();
-                            showToast('Wczytano przykładowe kupony kaucyjne');
+                            showToast(
+                              loadSampleVouchers() ? 'Wczytano przykładowe kupony kaucyjne' : SAVE_ERROR
+                            );
                           }}
                           className="min-h-[44px] px-4 py-2 rounded-xl border border-[#D4DCD7] bg-white text-sm font-medium text-[#111814] hover:bg-[#F4F7F5] transition-colors whitespace-nowrap"
                         >
@@ -484,8 +429,6 @@ export default function App() {
                                 </p>
 
                                 <p className="mt-0.5 text-xs text-[#6B7A72] tabular-nums truncate">
-                                  {formatDateTimePL(voucher.scannedAt)}
-                                  <span aria-hidden="true"> · </span>
                                   {isRedeemed ? (
                                     'Zrealizowany'
                                   ) : (
@@ -501,6 +444,8 @@ export default function App() {
                                       {expiry.shortStatus}
                                     </span>
                                   )}
+                                  <span aria-hidden="true"> · </span>
+                                  {formatDateTimePL(voucher.scannedAt)}
                                   {voucher.bottlesCount ? (
                                     <>
                                       <span aria-hidden="true"> · </span>
@@ -537,7 +482,7 @@ export default function App() {
               <div className="bg-white border border-[#E2E7E4] rounded-2xl p-5">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="font-display text-base font-semibold text-[#111814]">
-                    Sklepy w tym miesiącu
+                    Sklepy
                   </h2>
                   {storeFilter !== 'all' && (
                     <button
@@ -550,17 +495,17 @@ export default function App() {
                   )}
                 </div>
 
-                {monthStores.length === 0 ? (
+                {listedStores.length === 0 ? (
                   <p className="mt-3 text-sm text-[#526058]">
                     Po zeskanowaniu kuponów zobaczysz tutaj sumę zwrotów z rozbiciem na poszczególne sklepy.
                   </p>
                 ) : (
                   <div className="mt-3 divide-y divide-[#EEF2EF]">
-                    {monthStores.map((item) => {
+                    {listedStores.map((item) => {
                       const active = storeFilter === item.store;
                       const pct =
-                        monthSummary.totalAmount > 0
-                          ? Math.round((item.amount / monthSummary.totalAmount) * 100)
+                        listedTotal > 0
+                          ? Math.round((item.amount / listedTotal) * 100)
                           : 0;
                       return (
                         <button
@@ -671,9 +616,11 @@ export default function App() {
             <MonthlyStatsView
               vouchers={vouchers}
               selectedMonth={selectedMonth}
-              onSelectMonth={handleSelectMonth}
+              onSelectMonth={setSelectedMonth}
               onFilterStoreAndOpenVouchers={(store) => {
                 setStoreFilter(store);
+                setStatusFilter('all');
+                setSearchQuery('');
                 setActiveTab('vouchers');
               }}
             />
@@ -696,12 +643,14 @@ export default function App() {
               vouchers={vouchers}
               onImportJSON={importVouchersFromJSON}
               onLoadSamples={() => {
-                loadSampleVouchers();
-                showToast('Dodano przykładowe kupony');
+                const ok = loadSampleVouchers();
+                showToast(ok ? 'Dodano przykładowe kupony' : SAVE_ERROR);
+                return ok;
               }}
               onClearAll={() => {
-                clearAllVouchers();
-                showToast('Wyczyszczono pamięć kuponów');
+                const ok = clearAllVouchers();
+                showToast(ok ? 'Wyczyszczono pamięć kuponów' : SAVE_ERROR);
+                return ok;
               }}
             />
           </div>
@@ -754,8 +703,7 @@ export default function App() {
         voucher={selectedVoucher}
         onClose={() => setSelectedVoucherId(null)}
         onToggleRedeemed={(id) => {
-          toggleRedeemed(id);
-          showToast('Zmieniono status kuponu');
+          showToast(toggleRedeemed(id) ? 'Zmieniono status kuponu' : SAVE_ERROR);
         }}
         onEdit={(v) => {
           setSelectedVoucherId(null);
@@ -763,8 +711,7 @@ export default function App() {
           setEditingVoucher(v);
         }}
         onDelete={(id) => {
-          deleteVoucher(id);
-          showToast('Usunięto kupon');
+          showToast(deleteVoucher(id) ? 'Usunięto kupon' : SAVE_ERROR);
         }}
       />
 

@@ -1,28 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Voucher } from '../types/voucher';
 import { calculateExpiryDate, computeEan13CheckDigit } from '../utils/voucherParser';
+import {
+  backupDamaged,
+  createVoucherId,
+  loadVouchers,
+  mergeImportedVouchers,
+  readDamagedBackups,
+  removeDamagedBackups,
+  saveVouchers,
+  type LoadResult,
+} from '../utils/voucherStorage';
 
-const STORAGE_KEY = 'kauciabox_vouchers_v1';
+export const SAVE_ERROR =
+  'Nie udało się zapisać zmian — pamięć aplikacji jest pełna lub zablokowana.';
+
 const LAST_STORE_KEY = 'kauciabox_last_store_v1';
-
-function readStoredVouchers(): Voucher[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is Voucher =>
-        Boolean(item) &&
-        typeof item.id === 'string' &&
-        typeof item.code === 'string' &&
-        typeof item.store === 'string' &&
-        typeof item.amount === 'number'
-    );
-  } catch {
-    return [];
-  }
-}
 
 function createSampleVouchers(): Voucher[] {
   const now = new Date();
@@ -104,8 +97,26 @@ function createSampleVouchers(): Voucher[] {
   }));
 }
 
+function loadInitial(): LoadResult & { damagedBackups: string[] } {
+  try {
+    const loaded = loadVouchers(localStorage);
+    return { ...loaded, damagedBackups: readDamagedBackups(localStorage) };
+  } catch {
+    return { vouchers: [], damagedRaw: null, damagedBackups: [] };
+  }
+}
+
 export function useVouchers() {
-  const [vouchers, setVouchers] = useState<Voucher[]>(() => readStoredVouchers());
+  const [initial] = useState(loadInitial);
+  const [vouchers, setVouchers] = useState<Voucher[]>(initial.vouchers);
+  // Latest saved list, so several changes in one tick build on each other
+  const currentRef = useRef(initial.vouchers);
+  const unsavedDamageRef = useRef(initial.damagedRaw);
+  const [damagedData, setDamagedData] = useState<string[]>(() =>
+    initial.damagedRaw === null
+      ? initial.damagedBackups
+      : [...initial.damagedBackups, initial.damagedRaw]
+  );
   const [lastStore, setLastStore] = useState<string>(() => {
     try {
       return localStorage.getItem(LAST_STORE_KEY) || 'Biedronka';
@@ -114,13 +125,25 @@ export function useVouchers() {
     }
   });
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(vouchers));
-    } catch {
-      // Ignore storage quota errors gracefully
+  /** Persists first and shows the change only if it was really saved. */
+  const commit = useCallback((next: Voucher[]): boolean => {
+    if (unsavedDamageRef.current !== null) {
+      if (!backupDamaged(localStorage, unsavedDamageRef.current)) return false;
+      unsavedDamageRef.current = null;
     }
-  }, [vouchers]);
+    if (!saveVouchers(localStorage, next)) return false;
+    currentRef.current = next;
+    setVouchers(next);
+    return true;
+  }, []);
+
+  /** Forgets unreadable data; call only after the user has exported it. */
+  const discardDamagedData = useCallback(() => {
+    unsavedDamageRef.current = null;
+    removeDamagedBackups(localStorage);
+    saveVouchers(localStorage, currentRef.current);
+    setDamagedData([]);
+  }, []);
 
   const rememberStore = useCallback((store: string) => {
     const clean = store.trim();
@@ -134,49 +157,44 @@ export function useVouchers() {
   }, []);
 
   const addVoucher = useCallback(
-    (input: Omit<Voucher, 'id' | 'status'>) => {
-      const next: Voucher = {
-        ...input,
-        id:
-          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `v-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        status: 'active',
-      };
-      setVouchers((prev) => [next, ...prev]);
+    (input: Omit<Voucher, 'id' | 'status'>): boolean => {
+      const next: Voucher = { ...input, id: createVoucherId(), status: 'active' };
+      if (!commit([next, ...currentRef.current])) return false;
       rememberStore(input.store);
-      return next;
+      return true;
     },
-    [rememberStore]
+    [commit, rememberStore]
   );
 
   const updateVoucher = useCallback(
-    (id: string, patch: Partial<Omit<Voucher, 'id'>>) => {
-      setVouchers((prev) =>
-        prev.map((v) => (v.id === id ? { ...v, ...patch } : v))
-      );
+    (id: string, patch: Partial<Omit<Voucher, 'id'>>): boolean => {
+      if (!commit(currentRef.current.map((v) => (v.id === id ? { ...v, ...patch } : v)))) return false;
       if (patch.store) rememberStore(patch.store);
+      return true;
     },
-    [rememberStore]
+    [commit, rememberStore]
   );
 
-  const toggleRedeemed = useCallback((id: string) => {
-    setVouchers((prev) =>
-      prev.map((v) => {
-        if (v.id !== id) return v;
-        const nextStatus = v.status === 'active' ? 'redeemed' : 'active';
-        return {
-          ...v,
-          status: nextStatus,
-          redeemedAt: nextStatus === 'redeemed' ? new Date().toISOString() : undefined,
-        };
-      })
-    );
-  }, []);
+  const toggleRedeemed = useCallback(
+    (id: string): boolean =>
+      commit(
+        currentRef.current.map((v) => {
+          if (v.id !== id) return v;
+          const nextStatus = v.status === 'active' ? 'redeemed' : 'active';
+          return {
+            ...v,
+            status: nextStatus,
+            redeemedAt: nextStatus === 'redeemed' ? new Date().toISOString() : undefined,
+          };
+        })
+      ),
+    [commit]
+  );
 
-  const deleteVoucher = useCallback((id: string) => {
-    setVouchers((prev) => prev.filter((v) => v.id !== id));
-  }, []);
+  const deleteVoucher = useCallback(
+    (id: string): boolean => commit(currentRef.current.filter((v) => v.id !== id)),
+    [commit]
+  );
 
   const findDuplicateByCode = useCallback(
     (code: string) => {
@@ -186,75 +204,26 @@ export function useVouchers() {
     [vouchers]
   );
 
-  const loadSampleVouchers = useCallback(() => {
-    const samples = createSampleVouchers();
-    setVouchers((prev) => {
-      const existingCodes = new Set(prev.map((v) => v.code));
-      const fresh = samples.filter((s) => !existingCodes.has(s.code));
-      return [...fresh, ...prev];
-    });
-  }, []);
+  const loadSampleVouchers = useCallback((): boolean => {
+    const existingCodes = new Set(currentRef.current.map((v) => v.code));
+    const fresh = createSampleVouchers().filter((s) => !existingCodes.has(s.code));
+    return commit([...fresh, ...currentRef.current]);
+  }, [commit]);
 
-  const importVouchersFromJSON = useCallback((jsonText: string): { added: number; error?: string } => {
-    try {
-      const parsed = JSON.parse(jsonText);
-      const list = Array.isArray(parsed) ? parsed : parsed?.vouchers;
-      if (!Array.isArray(list)) {
-        return { added: 0, error: 'Plik nie zawiera poprawnej listy kuponów.' };
-      }
-      const valid: Voucher[] = list
-        .filter(
-          (x) =>
-            x &&
-            typeof x.code === 'string' &&
-            typeof x.store === 'string' &&
-            typeof x.amount === 'number' &&
-            x.amount >= 0
-        )
-        .map((x) => ({
-          id: typeof x.id === 'string' ? x.id : `imp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          code: x.code.trim(),
-          format: typeof x.format === 'string' ? x.format : 'CODE_128',
-          store: x.store.trim(),
-          amount: Math.round(x.amount * 100) / 100,
-          bottlesCount: typeof x.bottlesCount === 'number' ? x.bottlesCount : undefined,
-          note: typeof x.note === 'string' ? x.note : undefined,
-          scannedAt: typeof x.scannedAt === 'string' ? x.scannedAt : new Date().toISOString(),
-          expiresAt:
-            x.expiresAt === null
-              ? null
-              : typeof x.expiresAt === 'string'
-              ? x.expiresAt
-              : calculateExpiryDate(
-                  typeof x.scannedAt === 'string' ? x.scannedAt : new Date().toISOString(),
-                  x.store.trim()
-                ),
-          status: x.status === 'redeemed' ? 'redeemed' : 'active',
-          redeemedAt: typeof x.redeemedAt === 'string' ? x.redeemedAt : undefined,
-        }));
+  const importVouchersFromJSON = useCallback(
+    (jsonText: string): { added: number; skipped: number; error?: string } => {
+      const { vouchers: merged, added, skipped, error } = mergeImportedVouchers(
+        currentRef.current,
+        jsonText
+      );
+      if (error) return { added, skipped, error };
+      if (added > 0 && !commit(merged)) return { added: 0, skipped: 0, error: SAVE_ERROR };
+      return { added, skipped };
+    },
+    [commit]
+  );
 
-      if (valid.length === 0) {
-        return { added: 0, error: 'Nie znaleziono żadnych poprawnych kuponów w pliku.' };
-      }
-
-      let addedCount = 0;
-      setVouchers((prev) => {
-        const seen = new Set(prev.map((v) => `${v.code}|${v.scannedAt}`));
-        const uniqueNew = valid.filter((v) => !seen.has(`${v.code}|${v.scannedAt}`));
-        addedCount = uniqueNew.length;
-        return [...uniqueNew, ...prev].sort(
-          (a, b) => new Date(b.scannedAt).getTime() - new Date(a.scannedAt).getTime()
-        );
-      });
-      return { added: addedCount };
-    } catch {
-      return { added: 0, error: 'Nie udało się odczytać pliku JSON.' };
-    }
-  }, []);
-
-  const clearAllVouchers = useCallback(() => {
-    setVouchers([]);
-  }, []);
+  const clearAllVouchers = useCallback((): boolean => commit([]), [commit]);
 
   return {
     vouchers,
@@ -267,5 +236,7 @@ export function useVouchers() {
     loadSampleVouchers,
     importVouchersFromJSON,
     clearAllVouchers,
+    damagedData,
+    discardDamagedData,
   };
 }

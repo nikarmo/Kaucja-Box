@@ -97,9 +97,9 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
 
 interface AppSettingsViewProps {
   vouchers: Voucher[];
-  onImportJSON: (text: string) => { added: number; error?: string };
-  onLoadSamples: () => void;
-  onClearAll: () => void;
+  onImportJSON: (text: string) => { added: number; skipped: number; error?: string };
+  onLoadSamples: () => boolean;
+  onClearAll: () => boolean;
 }
 
 export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
@@ -166,7 +166,9 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
     } else {
       setFeedback({
         type: 'ok',
-        text: `Zaimportowano ${res.added} nowych kuponów do pamięci urządzenia.`,
+        text:
+          `Dodane kupony: ${res.added}.` +
+          (res.skipped > 0 ? ` Pominięte, bo już są zapisane: ${res.skipped}.` : ''),
       });
     }
   };
@@ -286,8 +288,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              onLoadSamples();
-              setFeedback({ type: 'ok', text: 'Dodano przykładowe kupony z bieżącego i poprzedniego miesiąca.' });
+              if (onLoadSamples()) setFeedback({ type: 'ok', text: 'Dodano przykładowe kupony z bieżącego i poprzedniego miesiąca.' });
             }}
             className="min-h-[44px] px-4 py-2 rounded-xl bg-[#EEF4F1] text-sm font-medium text-[#0D6E4F] hover:bg-[#E1ECE7] transition-colors whitespace-nowrap"
           >
@@ -308,9 +309,8 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onClearAll();
                   setConfirmClear(false);
-                  setFeedback({ type: 'ok', text: 'Wyczyszczono wszystkie zapisane kupony.' });
+                  if (onClearAll()) setFeedback({ type: 'ok', text: 'Wyczyszczono wszystkie zapisane kupony.' });
                 }}
                 className="min-h-[44px] px-4 py-2 rounded-xl bg-[#DC2626] text-sm font-semibold text-white hover:bg-[#B91C1C] transition-colors whitespace-nowrap"
               >

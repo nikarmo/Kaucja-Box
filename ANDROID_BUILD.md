@@ -3,7 +3,9 @@
 KaucjaBox spełnia wszystkie 3 warunki aktualizacji **in-place** (instalacja nowej wersji na już zainstalowaną bez usuwania aplikacji i utraty kuponów):
 
 1. **Stałe `applicationId`**: `pl.kauciabox.app` (`capacitor.config.ts`).
-2. **Stały klucz podpisu**: własny klucz release z GitHub Secrets (konfiguracja niżej). Klucza nie ma w repozytorium. Bez sekretów powstaje tylko APK `-test.apk` z jednorazowym kluczem, który **nie zaktualizuje** zainstalowanej aplikacji, a build z tagu `v*` kończy się błędem.
+2. **Stały klucz podpisu**:
+   - **Bez sekretów (`-debug.apk`)**: stały klucz `scripts/debug-keystore.b64`. Jest publiczny, więc każdy może nim podpisać fałszywą wersję. Używaj takiego APK tylko sam i pobieraj go wyłącznie z tego repozytorium.
+   - **Z sekretami (`-release.apk`)**: własny klucz z GitHub Secrets (konfiguracja niżej), wymagany przed udostępnieniem aplikacji innym. Build z tagu `v*` bez sekretów kończy się błędem.
 3. **Automatycznie rosnący `versionCode`**: `100 + GITHUB_RUN_NUMBER` podmieniany przed `./gradlew assemble*`.
 
 ## Konfiguracja klucza release (GitHub Secrets)
@@ -36,16 +38,18 @@ Wejdź w **Settings → Secrets and variables → Actions → New repository sec
 
 Zachowaj plik `.jks` i hasła także poza GitHubem (np. w menedżerze haseł). Po ich utracie nie da się już aktualizować zainstalowanej aplikacji.
 
-## Przejście ze starego klucza debug (jednorazowo)
+## Przejście z debug na release (jednorazowo)
 
-Buildy do `b13` oraz przejściowy build `b14` (commit `d95d5bf`) są podpisane kluczem, który był publicznie w repozytorium. Android nie pozwala zmienić klucza przy aktualizacji, dlatego:
+Android nie pozwala zmienić klucza przy aktualizacji, dlatego:
 
-1. Zainstaluj na starej wersji **build przejściowy `b14`** (ten sam stary klucz, kupony zostają). Wcześniejsze wersje nie eksportują plików na Androidzie.
+1. Zaktualizuj aplikację do najnowszego `-debug.apk` (`b13` i starsze nie eksportują plików na Androidzie).
 2. Zrób **Aplikacja → Kopia JSON** i sprawdź, czy plik da się otworzyć poza aplikacją.
 3. Dopiero wtedy odinstaluj aplikację i zainstaluj `-release.apk`.
 4. Wczytaj kopię przez **Aplikacja → Import JSON**.
 
+Buildy `b15` i `b16` (`-test.apk`) miały jednorazowe klucze. Ich też nie da się zaktualizować bez odinstalowania.
+
 ## Schemat wersjonowania (SemVer + numer builda)
 
-- **Push na `main` / `master`, PR lub `workflow_dispatch`**: wersja bazowa z `package.json`, `versionName = <MAJOR.MINOR.PATCH>+b<RUN_NUM>`, artefakt `KaucjaBox-android-v<wersja>-b<RUN_NUM>`, plik `KaucjaBox-v<wersja>-b<RUN_NUM>-release.apk` (bez sekretów: `-test.apk`).
+- **Push na `main` / `master`, PR lub `workflow_dispatch`**: wersja bazowa z `package.json`, `versionName = <MAJOR.MINOR.PATCH>+b<RUN_NUM>`, artefakt `KaucjaBox-android-v<wersja>-b<RUN_NUM>`, plik `KaucjaBox-v<wersja>-b<RUN_NUM>-release.apk` (bez sekretów: `-debug.apk`).
 - **Tag `v*` (np. `v1.1.0`)**: `versionName = 1.1.0`, plik `KaucjaBox-v1.1.0-release.apk` automatycznie podpinany pod **GitHub Release**.

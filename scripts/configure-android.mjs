@@ -34,12 +34,41 @@ function patchManifest() {
   }
 }
 
-// 2. Patch android/app/build.gradle — release signing from environment (key is never in the repo)
+// 2. Copy persistent debug keystore (Base64) so CI debug builds keep a constant signature
+function copyPersistentDebugKeystore() {
+  const scriptDir = path.dirname(new URL(import.meta.url).pathname);
+  const srcB64 = path.join(scriptDir, 'debug-keystore.b64');
+  const dstB64 = path.join(appDir, 'debug-keystore.b64');
+  if (fs.existsSync(srcB64)) {
+    fs.copyFileSync(srcB64, dstB64);
+    console.log('Skopiowano stały debug-keystore.b64 do android/app/debug-keystore.b64.');
+  }
+}
+
+// 3. Patch android/app/build.gradle — stable debug signing + release signing from environment
 function patchBuildGradle() {
   let gradle = fs.readFileSync(buildGradlePath, 'utf8');
 
   if (!gradle.includes('signingConfigs')) {
     const replacement = `signingConfigs {
+        debug {
+            def persistentB64 = file("debug-keystore.b64")
+            if (persistentB64.exists()) {
+                def decodedKeystore = new File(
+                    System.getProperty("java.io.tmpdir"),
+                    "kauciabox-persistent-debug.keystore"
+                )
+                def expectedBytes = java.util.Base64.getMimeDecoder().decode(persistentB64.text)
+                if (!decodedKeystore.exists() || !java.util.Arrays.equals(decodedKeystore.bytes, expectedBytes)) {
+                    decodedKeystore.parentFile?.mkdirs()
+                    decodedKeystore.bytes = expectedBytes
+                }
+                storeFile decodedKeystore
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
         release {
             def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (ksPath) {
@@ -51,6 +80,9 @@ function patchBuildGradle() {
         }
     }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             if (System.getenv("ANDROID_KEYSTORE_PATH")) {
                 signingConfig signingConfigs.release
@@ -71,7 +103,7 @@ function patchBuildGradle() {
     }
     gradle = updated;
     fs.writeFileSync(buildGradlePath, gradle, 'utf8');
-    console.log('Zaktualizowano android/app/build.gradle (podpisywanie release).');
+    console.log('Zaktualizowano android/app/build.gradle (stałe podpisywanie debug i release).');
   }
 }
 
@@ -223,5 +255,6 @@ function patchIcons() {
 }
 
 patchManifest();
+copyPersistentDebugKeystore();
 patchBuildGradle();
 patchIcons();

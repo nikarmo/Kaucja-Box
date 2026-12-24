@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Check, CheckCircle2, Copy, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
 import type { Voucher } from '../types/voucher';
 import {
   formatBarcodeDisplay,
   formatFullDatePL,
   formatPLN,
   getStorePreset,
+  getVoucherExpiryInfo,
 } from '../utils/voucherParser';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
@@ -31,6 +32,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
 
   const preset = getStorePreset(voucher.store);
   const isRedeemed = voucher.status === 'redeemed';
+  const expiry = getVoucherExpiryInfo(voucher);
 
   const handleCopy = async () => {
     try {
@@ -87,6 +89,28 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+          {/* Expiry alert for active expiring-soon or expired vouchers */}
+          {!isRedeemed && (expiry.state === 'expired' || expiry.state === 'soon') && (
+            <div
+              className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium ${
+                expiry.state === 'expired'
+                  ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                  : 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
+              }`}
+            >
+              {expiry.state === 'expired' ? (
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+              ) : (
+                <Clock className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {expiry.state === 'expired'
+                  ? `Termin ważności minął (${expiry.shortDate})`
+                  : `Kupon wkrótce wygasa: ${expiry.detailStatus}`}
+              </span>
+            </div>
+          )}
+
           {/* Amount & Scannable Barcode Area */}
           <div className="text-center">
             <p className="text-xs font-medium text-[#526058]">Kwota zwrotu</p>
@@ -128,6 +152,21 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
             <div className="py-2.5 flex items-center justify-between gap-4">
               <dt className="text-[#526058]">Data skanu</dt>
               <dd className="text-[#111814] tabular-nums">{formatFullDatePL(voucher.scannedAt)}</dd>
+            </div>
+
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="text-[#526058]">Ważny do</dt>
+              <dd
+                className={`tabular-nums text-right font-medium ${
+                  !isRedeemed && expiry.state === 'expired'
+                    ? 'text-[#B91C1C]'
+                    : !isRedeemed && expiry.state === 'soon'
+                    ? 'text-[#B45309]'
+                    : 'text-[#111814]'
+                }`}
+              >
+                {expiry.detailStatus}
+              </dd>
             </div>
 
             {voucher.bottlesCount !== undefined && (

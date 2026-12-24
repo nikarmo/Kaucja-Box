@@ -5,6 +5,7 @@ export interface ReceiptOcrResult {
   store?: string;
   amount?: number;
   bottlesCount?: number;
+  expiryDate?: string; // YYYY-MM-DD if explicitly printed on receipt
   rawText: string;
 }
 
@@ -117,6 +118,29 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
   }
   if (bottlesSum > 0) {
     result.bottlesCount = bottlesSum;
+  }
+
+  // 2b. Detect explicit printed expiry date (e.g. "Do wykorzystania do dnia: 2027-04-16" or "Ważny do 16.04.2027")
+  for (let i = 0; i < lines.length; i++) {
+    if (/wykorzyst|wa[zż]n[yia]\s*do|data\s*wa[zż]no/i.test(lines[i])) {
+      const windowText = `${lines[i]} ${lines[i + 1] || ''}`;
+      const isoMatch = windowText.match(/\b(20\d{2})[-./](\d{2})[-./](\d{2})\b/);
+      if (isoMatch) {
+        const [, y, m, d] = isoMatch;
+        if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
+          result.expiryDate = `${y}-${m}-${d}`;
+          break;
+        }
+      }
+      const plMatch = windowText.match(/\b(\d{2})[-./](\d{2})[-./](20\d{2})\b/);
+      if (plMatch) {
+        const [, d, m, y] = plMatch;
+        if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
+          result.expiryDate = `${y}-${m}-${d}`;
+          break;
+        }
+      }
+    }
   }
 
   // 3. Detect refund amount (explicitly ignore T&C lines like "zakupy za 2 zł + wartość" or dates/NIPs)
@@ -390,6 +414,7 @@ export async function extractReceiptDataFromBlob(
         store: parsed.store || invParsed.store,
         amount: invParsed.amount,
         bottlesCount: parsed.bottlesCount ?? invParsed.bottlesCount,
+        expiryDate: parsed.expiryDate ?? invParsed.expiryDate,
         rawText: `${parsed.rawText}\n${invParsed.rawText}`.trim(),
       };
     }

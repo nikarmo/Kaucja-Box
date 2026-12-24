@@ -26,6 +26,7 @@ import {
   getCurrentMonthKey,
   getMonthKey,
   getStorePreset,
+  getVoucherExpiryInfo,
   shiftMonthKey,
 } from './utils/voucherParser';
 
@@ -146,6 +147,7 @@ export default function App() {
     bottlesCount?: number;
     note?: string;
     scannedAt: string;
+    expiresAt: string | null;
   }) => {
     if (editingVoucher) {
       updateVoucher(editingVoucher.id, data);
@@ -439,6 +441,7 @@ export default function App() {
                     {filteredVouchers.map((voucher) => {
                       const preset = getStorePreset(voucher.store);
                       const isRedeemed = voucher.status === 'redeemed';
+                      const expiry = getVoucherExpiryInfo(voucher);
                       return (
                         <li key={voucher.id}>
                           <button
@@ -483,7 +486,21 @@ export default function App() {
                                 <p className="mt-0.5 text-xs text-[#6B7A72] tabular-nums truncate">
                                   {formatDateTimePL(voucher.scannedAt)}
                                   <span aria-hidden="true"> · </span>
-                                  {isRedeemed ? 'Zrealizowany' : 'Aktywny'}
+                                  {isRedeemed ? (
+                                    'Zrealizowany'
+                                  ) : (
+                                    <span
+                                      className={
+                                        expiry.state === 'expired'
+                                          ? 'text-[#B91C1C] font-medium'
+                                          : expiry.state === 'soon'
+                                          ? 'text-[#B45309] font-medium'
+                                          : 'text-[#526058]'
+                                      }
+                                    >
+                                      {expiry.shortStatus}
+                                    </span>
+                                  )}
                                   {voucher.bottlesCount ? (
                                     <>
                                       <span aria-hidden="true"> · </span>

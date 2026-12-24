@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Voucher } from '../types/voucher';
-import { computeEan13CheckDigit } from '../utils/voucherParser';
+import { calculateExpiryDate, computeEan13CheckDigit } from '../utils/voucherParser';
 
 const STORAGE_KEY = 'kauciabox_vouchers_v1';
 const LAST_STORE_KEY = 'kauciabox_last_store_v1';
@@ -40,7 +40,7 @@ function createSampleVouchers(): Voucher[] {
     return `${base}${computeEan13CheckDigit(base)}`;
   };
 
-  return [
+  const rawSamples: Array<Omit<Voucher, 'expiresAt'>> = [
     {
       id: crypto.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-1`,
       code: ean('2910', '418', 650),
@@ -97,6 +97,11 @@ function createSampleVouchers(): Voucher[] {
       redeemedAt: prevMonthDate(8, 10, 22),
     },
   ];
+
+  return rawSamples.map((s) => ({
+    ...s,
+    expiresAt: calculateExpiryDate(s.scannedAt, s.store),
+  }));
 }
 
 export function useVouchers() {
@@ -215,6 +220,15 @@ export function useVouchers() {
           bottlesCount: typeof x.bottlesCount === 'number' ? x.bottlesCount : undefined,
           note: typeof x.note === 'string' ? x.note : undefined,
           scannedAt: typeof x.scannedAt === 'string' ? x.scannedAt : new Date().toISOString(),
+          expiresAt:
+            x.expiresAt === null
+              ? null
+              : typeof x.expiresAt === 'string'
+              ? x.expiresAt
+              : calculateExpiryDate(
+                  typeof x.scannedAt === 'string' ? x.scannedAt : new Date().toISOString(),
+                  x.store.trim()
+                ),
           status: x.status === 'redeemed' ? 'redeemed' : 'active',
           redeemedAt: typeof x.redeemedAt === 'string' ? x.redeemedAt : undefined,
         }));

@@ -3,7 +3,13 @@ import { AlertTriangle, Check, ImageUp, Loader2, Plus, Wand2, X } from 'lucide-r
 import type { ParsedBarcodeResult, Voucher } from '../types/voucher';
 import { sanitizeBarcodeText } from '../utils/barcodeDecoder';
 import { extractReceiptDataFromBlob } from '../utils/receiptOcr';
-import { STORE_PRESETS, formatDateTimePL, formatPLN } from '../utils/voucherParser';
+import {
+  STORE_PRESETS,
+  calculateExpiryDate,
+  formatDateTimePL,
+  formatPLN,
+  getStorePreset,
+} from '../utils/voucherParser';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
 interface VoucherFormSheetProps {
@@ -21,6 +27,7 @@ interface VoucherFormSheetProps {
     bottlesCount?: number;
     note?: string;
     scannedAt: string;
+    expiresAt: string | null;
   }) => void;
 }
 
@@ -48,6 +55,8 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   const [bottlesInput, setBottlesInput] = useState('');
   const [note, setNote] = useState('');
   const [dateInput, setDateInput] = useState('');
+  const [expiresAtInput, setExpiresAtInput] = useState('');
+  const [expiryFromOcr, setExpiryFromOcr] = useState(false);
   const [formError, setFormError] = useState('');
 
   // OCR state
@@ -57,6 +66,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   const userTouchedStoreRef = useRef(false);
   const userTouchedAmountRef = useRef(false);
   const userTouchedBottlesRef = useRef(false);
+  const userTouchedExpiryRef = useRef(false);
 
   const applyStoreValue = (name: string) => {
     const isPreset = STORE_PRESETS.some((s) => s.name === name);
@@ -94,6 +104,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       if (res.bottlesCount !== undefined && (forceOverwrite || !userTouchedBottlesRef.current)) {
         setBottlesInput(String(res.bottlesCount));
       }
+      if (res.expiryDate && (forceOverwrite || !userTouchedExpiryRef.current)) {
+        setExpiresAtInput(res.expiryDate);
+        setExpiryFromOcr(true);
+      }
 
       if (foundParts.length > 0) {
         setOcrStatus(`Odczytano ze zdjęcia: ${foundParts.join(' · ')}`);
@@ -114,9 +128,11 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     setFormError('');
     setOcrStatus('');
     setOcrBusy(false);
+    setExpiryFromOcr(false);
     userTouchedStoreRef.current = false;
     userTouchedAmountRef.current = false;
     userTouchedBottlesRef.current = false;
+    userTouchedExpiryRef.current = false;
 
     if (editingVoucher) {
       setCode(editingVoucher.code);
@@ -126,6 +142,11 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       setBottlesInput(editingVoucher.bottlesCount ? String(editingVoucher.bottlesCount) : '');
       setNote(editingVoucher.note || '');
       setDateInput(toDateTimeLocalValue(editingVoucher.scannedAt));
+      const existingExp =
+        editingVoucher.expiresAt === undefined
+          ? calculateExpiryDate(editingVoucher.scannedAt, editingVoucher.store)
+          : editingVoucher.expiresAt;
+      setExpiresAtInput(existingExp || '');
       return;
     }
 
@@ -150,7 +171,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           : ''
       );
       setNote('');
-      setDateInput(toDateTimeLocalValue(new Date().toISOString()));
+      const nowIso = new Date().toISOString();
+      setDateInput(toDateTimeLocalValue(nowIso));
+      setExpiresAtInput(calculateExpiryDate(nowIso, suggestedStore) || '');
 
       // Automatically extract store & amount via offline OCR when either is still missing
       const needsOcr = !initialScan.detectedStore || initialScan.detectedAmount === undefined;
@@ -164,6 +187,14 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       }
     }
   }, [isOpen, initialScan, editingVoucher, defaultStore]);
+
+  // Recalculate expiry date automatically when store or scan date changes (unless user manually edited expiry)
+  useEffect(() => {
+    if (!isOpen || userTouchedExpiryRef.current || expiryFromOcr) return;
+    const effectiveStore = store === 'Inny sklep' ? customStore.trim() || 'Inny sklep' : store;
+    const baseIso = dateInput ? new Date(dateInput).toISOString() : new Date().toISOString();
+    setExpiresAtInput(calculateExpiryDate(baseIso, effectiveStore) || '');
+  }, [isOpen, store, customStore, dateInput, expiryFromOcr]);
 
   if (!isOpen) return null;
 
@@ -216,6 +247,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       bottlesCount: parsedBottles && parsedBottles > 0 ? parsedBottles : undefined,
       note: note.trim() || undefined,
       scannedAt: scannedAtIso,
+      expiresAt: expiresAtInput ? expiresAtInput : null,
     });
   };
 
@@ -428,21 +460,57 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
             )}
           </div>
 
-          {/* Optional metadata: date, bottles count, note */}
+          {/* Scan date + calculated expiry date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="voucher-date" className="block text-xs font-medium text-[#526058] mb-1">
-                Data i godzina skanu
+                Data zrobienia zdjęcia / skanu
               </label>
               <input
                 id="voucher-date"
                 type="datetime-local"
                 value={dateInput}
-                onChange={(e) => setDateInput(e.target.value)}
+                onChange={(e) => {
+                  setExpiryFromOcr(false);
+                  setDateInput(e.target.value);
+                }}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
               />
             </div>
 
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="voucher-expiry" className="text-xs font-medium text-[#526058]">
+                  Ważny do
+                </label>
+                <span className="text-[11px] font-medium text-[#0D6E4F]">
+                  {expiryFromOcr
+                    ? 'Z paragonu'
+                    : getStorePreset(store === 'Inny sklep' ? customStore || 'Inny sklep' : store)
+                        .validityLabel}
+                </span>
+              </div>
+              <input
+                id="voucher-expiry"
+                type="date"
+                value={expiresAtInput}
+                onChange={(e) => {
+                  userTouchedExpiryRef.current = true;
+                  setExpiryFromOcr(false);
+                  setExpiresAtInput(e.target.value);
+                }}
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
+              />
+              {!expiresAtInput && (
+                <p className="mt-1 text-[11px] text-[#526058]">
+                  Brak daty = kupon bezterminowy (np. Auchan, Dino)
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Optional metadata: bottles count & note */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="voucher-bottles" className="block text-xs font-medium text-[#526058] mb-1">
                 Liczba opakowań (opcjonalnie)
@@ -462,21 +530,21 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DCD7] font-mono tabular-nums text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
               />
             </div>
-          </div>
 
-          <div>
-            <label htmlFor="voucher-note" className="block text-xs font-medium text-[#526058] mb-1">
-              Notatka (opcjonalnie)
-            </label>
-            <input
-              id="voucher-note"
-              type="text"
-              maxLength={80}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="np. automat przy wejściu, butelki PET"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
-            />
+            <div>
+              <label htmlFor="voucher-note" className="block text-xs font-medium text-[#526058] mb-1">
+                Notatka (opcjonalnie)
+              </label>
+              <input
+                id="voucher-note"
+                type="text"
+                maxLength={80}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="np. butelki PET, puszki"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D4DCD7] text-sm text-[#111814] focus:outline-none focus:ring-2 focus:ring-[#0D6E4F]"
+              />
+            </div>
           </div>
 
           {formError && (

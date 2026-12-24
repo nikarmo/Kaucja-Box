@@ -1,17 +1,18 @@
 import type { ParsedBarcodeResult, StorePreset, Voucher } from '../types/voucher';
 
 export const STORE_PRESETS: StorePreset[] = [
-  { name: 'Biedronka', short: 'BI', accentBg: '#FEF3C7', accentText: '#92400E' },
-  { name: 'Lidl', short: 'LI', accentBg: '#DBEAFE', accentText: '#1E40AF' },
-  { name: 'Kaufland', short: 'KA', accentBg: '#FEE2E2', accentText: '#991B1B' },
-  { name: 'Żabka', short: 'ŻA', accentBg: '#DCFCE7', accentText: '#166534' },
-  { name: 'Netto', short: 'NE', accentBg: '#FEF9C3', accentText: '#854D0E' },
-  { name: 'Auchan', short: 'AU', accentBg: '#FFE4E6', accentText: '#9F1239' },
-  { name: 'Carrefour', short: 'CA', accentBg: '#E0E7FF', accentText: '#3730A3' },
-  { name: 'Dino', short: 'DI', accentBg: '#ECFCCB', accentText: '#3F6212' },
-  { name: 'Stokrotka', short: 'ST', accentBg: '#F3E8FF', accentText: '#6B21A8' },
-  { name: 'Polomarket', short: 'PM', accentBg: '#FFEDD5', accentText: '#9A3412' },
-  { name: 'Inny sklep', short: 'SK', accentBg: '#E5E7EB', accentText: '#374151' },
+  { name: 'Biedronka', short: 'BI', accentBg: '#FEF3C7', accentText: '#92400E', validityDays: 120, validityLabel: '120 dni' },
+  { name: 'Lidl', short: 'LI', accentBg: '#DBEAFE', accentText: '#1E40AF', validityDays: 100, validityLabel: '100 dni' },
+  { name: 'Kaufland', short: 'KA', accentBg: '#FEE2E2', accentText: '#991B1B', validityDays: 100, validityLabel: '100 dni' },
+  { name: 'Żabka', short: 'ŻA', accentBg: '#DCFCE7', accentText: '#166534', validityDays: 30, validityLabel: '30 dni' },
+  { name: 'Netto', short: 'NE', accentBg: '#FEF9C3', accentText: '#854D0E', validityDays: 90, validityLabel: '90 dni' },
+  { name: 'Auchan', short: 'AU', accentBg: '#FFE4E6', accentText: '#9F1239', validityDays: null, validityLabel: 'Bezterminowo' },
+  { name: 'Carrefour', short: 'CA', accentBg: '#E0E7FF', accentText: '#3730A3', validityDays: 60, validityLabel: '60 dni' },
+  { name: 'Dino', short: 'DI', accentBg: '#ECFCCB', accentText: '#3F6212', validityDays: null, validityLabel: 'Bezterminowo' },
+  { name: 'Stokrotka', short: 'ST', accentBg: '#F3E8FF', accentText: '#6B21A8', validityDays: 90, validityLabel: '90 dni' },
+  { name: 'Polomarket', short: 'PM', accentBg: '#FFEDD5', accentText: '#9A3412', validityDays: 1095, validityLabel: '3 lata' },
+  { name: 'Aldi', short: 'AL', accentBg: '#E0F2FE', accentText: '#075985', validityDays: 30, validityLabel: '30 dni' },
+  { name: 'Inny sklep', short: 'SK', accentBg: '#E5E7EB', accentText: '#374151', validityDays: 30, validityLabel: '30 dni' },
 ];
 
 export function getStorePreset(storeName: string): StorePreset {
@@ -30,6 +31,152 @@ export function getStorePreset(storeName: string): StorePreset {
     short: initials || 'SK',
     accentBg: '#E5ECE9',
     accentText: '#1F3A2E',
+    validityDays: 30,
+    validityLabel: '30 dni',
+  };
+}
+
+/**
+ * Calculates local YYYY-MM-DD expiry date from scan timestamp and store rules.
+ * Returns null when the store issues non-expiring vouchers (e.g., Auchan, Dino).
+ */
+export function calculateExpiryDate(scannedAtIso: string, storeName: string): string | null {
+  const preset = getStorePreset(storeName);
+  if (preset.validityDays === null) return null;
+
+  const base = new Date(scannedAtIso);
+  const start = Number.isNaN(base.getTime()) ? new Date() : base;
+  const exp = new Date(start.getFullYear(), start.getMonth(), start.getDate() + preset.validityDays);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${exp.getFullYear()}-${pad(exp.getMonth() + 1)}-${pad(exp.getDate())}`;
+}
+
+export interface VoucherExpiryInfo {
+  dateIso: string | null; // YYYY-MM-DD or null if unlimited
+  state: 'unlimited' | 'valid' | 'soon' | 'expired';
+  daysLeft: number | null;
+  shortDate: string; // e.g. "16.04.2027"
+  longDate: string; // e.g. "16 kwietnia 2027"
+  shortStatus: string; // compact label for list rows
+  detailStatus: string; // descriptive label for detail sheet
+}
+
+function parseLocalDateYMD(raw: string): Date | null {
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+export function getVoucherExpiryInfo(
+  voucher: Pick<Voucher, 'scannedAt' | 'store' | 'expiresAt'>
+): VoucherExpiryInfo {
+  const resolvedIso =
+    voucher.expiresAt === undefined
+      ? calculateExpiryDate(voucher.scannedAt, voucher.store)
+      : voucher.expiresAt;
+
+  if (!resolvedIso) {
+    return {
+      dateIso: null,
+      state: 'unlimited',
+      daysLeft: null,
+      shortDate: 'Bezterminowo',
+      longDate: 'Bezterminowo',
+      shortStatus: 'Bezterminowy',
+      detailStatus: 'Bezterminowy (nie wygasa)',
+    };
+  }
+
+  const expDate = parseLocalDateYMD(resolvedIso);
+  if (!expDate) {
+    return {
+      dateIso: null,
+      state: 'unlimited',
+      daysLeft: null,
+      shortDate: 'Bezterminowo',
+      longDate: 'Bezterminowo',
+      shortStatus: 'Bezterminowy',
+      detailStatus: 'Bezterminowy',
+    };
+  }
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysLeft = Math.round((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+  const shortDate = new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(expDate);
+
+  const longDate = new Intl.DateTimeFormat('pl-PL', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(expDate);
+
+  if (daysLeft < 0) {
+    const ago = Math.abs(daysLeft);
+    return {
+      dateIso: resolvedIso.slice(0, 10),
+      state: 'expired',
+      daysLeft,
+      shortDate,
+      longDate,
+      shortStatus: `Wygasł ${shortDate}`,
+      detailStatus: `${longDate} (wygasł ${ago === 1 ? 'wczoraj' : `${ago} dni temu`})`,
+    };
+  }
+
+  if (daysLeft === 0) {
+    return {
+      dateIso: resolvedIso.slice(0, 10),
+      state: 'soon',
+      daysLeft: 0,
+      shortDate,
+      longDate,
+      shortStatus: 'Wygasa dziś',
+      detailStatus: `${longDate} (ostatni dzień ważności)`,
+    };
+  }
+
+  if (daysLeft === 1) {
+    return {
+      dateIso: resolvedIso.slice(0, 10),
+      state: 'soon',
+      daysLeft: 1,
+      shortDate,
+      longDate,
+      shortStatus: 'Wygasa jutro',
+      detailStatus: `${longDate} (został 1 dzień)`,
+    };
+  }
+
+  if (daysLeft <= 7) {
+    return {
+      dateIso: resolvedIso.slice(0, 10),
+      state: 'soon',
+      daysLeft,
+      shortDate,
+      longDate,
+      shortStatus: `Wygasa za ${daysLeft} dni`,
+      detailStatus: `${longDate} (zostało ${daysLeft} dni)`,
+    };
+  }
+
+  return {
+    dateIso: resolvedIso.slice(0, 10),
+    state: 'valid',
+    daysLeft,
+    shortDate,
+    longDate,
+    shortStatus: `Ważny do ${shortDate} (${daysLeft} dni)`,
+    detailStatus: `${longDate} (zostało ${daysLeft} dni)`,
   };
 }
 
@@ -293,17 +440,31 @@ export function formatBarcodeDisplay(code: string): string {
 }
 
 export function exportVouchersToCSV(vouchers: Voucher[]): string {
-  const header = ['Data skanu', 'Sklep', 'Kod kreskowy', 'Format', 'Kwota zwrotu (PLN)', 'Opakowania', 'Status', 'Notatka'];
-  const rows = vouchers.map((v) => [
-    new Date(v.scannedAt).toLocaleString('pl-PL'),
-    v.store,
-    `="${v.code.replace(/"/g, '""')}"`,
-    v.format,
-    v.amount.toFixed(2).replace('.', ','),
-    v.bottlesCount ?? '',
-    v.status === 'redeemed' ? 'Zrealizowany' : 'Aktywny',
-    (v.note || '').replace(/"/g, '""'),
-  ]);
+  const header = [
+    'Data skanu',
+    'Ważny do',
+    'Sklep',
+    'Kod kreskowy',
+    'Format',
+    'Kwota zwrotu (PLN)',
+    'Opakowania',
+    'Status',
+    'Notatka',
+  ];
+  const rows = vouchers.map((v) => {
+    const expiry = getVoucherExpiryInfo(v);
+    return [
+      new Date(v.scannedAt).toLocaleString('pl-PL'),
+      expiry.shortDate,
+      v.store,
+      `="${v.code.replace(/"/g, '""')}"`,
+      v.format,
+      v.amount.toFixed(2).replace('.', ','),
+      v.bottlesCount ?? '',
+      v.status === 'redeemed' ? 'Zrealizowany' : 'Aktywny',
+      (v.note || '').replace(/"/g, '""'),
+    ];
+  });
   return [header, ...rows]
     .map((cols) => cols.map((c) => `"${String(c)}"`).join(';'))
     .join('\r\n');

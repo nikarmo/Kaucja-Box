@@ -11,6 +11,7 @@ export interface Voucher {
   bottlesCount?: number;
   note?: string;
   scannedAt: string; // ISO 8601 timestamp
+  expiresAt?: string | null; // YYYY-MM-DD local date, or null for unlimited (e.g. Auchan, Dino)
   status: VoucherStatus;
   redeemedAt?: string;
 }
@@ -20,6 +21,8 @@ export interface StorePreset {
   short: string;
   accentBg: string;
   accentText: string;
+  validityDays: number | null; // null = bezterminowo
+  validityLabel: string;
 }
 
 export interface ParsedBarcodeResult {
@@ -35,6 +38,7 @@ export interface ParsedBarcodeResult {
     store?: string;
     amount?: number;
     bottlesCount?: number;
+    expiryDate?: string;
     rawText: string;
   }>;
 }

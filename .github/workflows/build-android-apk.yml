@@ -28,7 +28,7 @@ jobs:
       - name: Skonfiguruj Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Oblicz wersję aplikacji (SemVer + numer builda)
         id: version

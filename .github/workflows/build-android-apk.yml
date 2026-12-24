@@ -1,0 +1,190 @@
+name: Build Android APK (KaucjaBox)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz kod z repozytorium
+        uses: actions/checkout@v4
+
+      - name: Skonfiguruj Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Oblicz wersję aplikacji (SemVer + numer builda)
+        id: version
+        run: |
+          RUN_NUM="${GITHUB_RUN_NUMBER:-1}"
+          VERSION_CODE=$((100 + RUN_NUM))
+          BUILD_DATE="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            IS_TAG="true"
+            BASE_VERSION="${GITHUB_REF#refs/tags/v}"
+            VERSION_NAME="${BASE_VERSION}"
+            FILE_VERSION="v${BASE_VERSION}"
+          else
+            IS_TAG="false"
+            BASE_VERSION="$(node -p "require('./package.json').version || '1.0.0'")"
+            VERSION_NAME="${BASE_VERSION}+b${RUN_NUM}"
+            FILE_VERSION="v${BASE_VERSION}-b${RUN_NUM}"
+          fi
+
+          echo "is_tag=${IS_TAG}" >> "$GITHUB_OUTPUT"
+          echo "base_version=${BASE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "run_num=${RUN_NUM}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "file_version=${FILE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "build_date=${BUILD_DATE}" >> "$GITHUB_OUTPUT"
+
+          echo "Wersja: versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}, file=${FILE_VERSION}, is_tag=${IS_TAG}"
+
+      - name: Zainstaluj zależności npm
+        run: npm install --no-audit --no-fund
+
+      - name: Zbuduj frontend (Vite)
+        env:
+          VITE_APP_VERSION: ${{ steps.version.outputs.base_version }}
+          VITE_APP_BUILD: ${{ steps.version.outputs.run_num }}
+          VITE_APP_BUILD_DATE: ${{ steps.version.outputs.build_date }}
+          VITE_APP_IS_TAG: ${{ steps.version.outputs.is_tag }}
+        run: npm run build
+
+      - name: Skonfiguruj Java 21 (dla Android Gradle Plugin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Skonfiguruj cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Sprawdź i zdekoduj klucz podpisywania APK (Keystore)
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/kauciabox-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KEYSTORE_FILE"
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${KEYSTORE_FILE}" >> "$GITHUB_OUTPUT"
+            echo "apk_variant=release" >> "$GITHUB_OUTPUT"
+            echo "Podpisywanie release aktywne — APK będzie wspierał aktualizacje bez odinstalowywania."
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=" >> "$GITHUB_OUTPUT"
+            echo "apk_variant=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Brak klucza podpisywania (Keystore)::Nie skonfigurowano 4 sekretów ANDROID_KEYSTORE_* — zbudowano wersję debug. Aby móc aktualizować aplikację bez jej odinstalowywania i utraty kuponów, dodaj sekrety opisane w ANDROID_BUILD.md."
+          fi
+
+      - name: Przygotuj projekt Android (Capacitor + uprawnienia + ikony + wersja)
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          node scripts/configure-android.mjs
+          npx cap sync android
+
+          sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode ${VERSION_CODE}/" android/app/build.gradle
+          sed -i -E "s/versionName[[:space:]]+\"[^\"]+\"/versionName \"${VERSION_NAME}\"/" android/app/build.gradle
+
+          grep -E "applicationId|versionCode|versionName" android/app/build.gradle
+
+      - name: Zaakceptuj licencje Android SDK
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
+
+      - name: Zbuduj plik APK
+        id: build_apk
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FILE_VERSION: ${{ steps.version.outputs.file_version }}
+          HAS_KEYSTORE: ${{ steps.signing.outputs.has_keystore }}
+        run: |
+          chmod +x android/gradlew
+          mkdir -p release-artifacts
+
+          if [[ "$HAS_KEYSTORE" == "true" ]]; then
+            (cd android && ./gradlew assembleRelease --no-daemon)
+            SRC_APK="android/app/build/outputs/apk/release/app-release.apk"
+            OUT_APK="release-artifacts/KaucjaBox-${FILE_VERSION}-release.apk"
+          else
+            (cd android && ./gradlew assembleDebug --no-daemon)
+            SRC_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+            OUT_APK="release-artifacts/KaucjaBox-${FILE_VERSION}-debug.apk"
+          fi
+
+          if [ ! -f "$SRC_APK" ]; then
+            echo "::error::Nie znaleziono zbudowanego pliku APK w ${SRC_APK}"
+            exit 1
+          fi
+
+          cp "$SRC_APK" "$OUT_APK"
+
+          # Weryfikacja podpisu APK (v2/v3 wymagane na Android 11+)
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$OUT_APK"
+          fi
+
+          echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$(basename "$OUT_APK")" >> "$GITHUB_OUTPUT"
+
+      - name: Udostępnij artefakt APK w GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: KaucjaBox-android-${{ steps.version.outputs.file_version }}
+          path: ${{ steps.build_apk.outputs.apk_path }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Podepnij APK pod GitHub Release (dla tagów v*)
+        if: steps.version.outputs.is_tag == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+          APK_PATH: ${{ steps.build_apk.outputs.apk_path }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          APK_VARIANT: ${{ steps.signing.outputs.apk_variant }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$APK_PATH" --clobber
+          else
+            gh release create "$TAG_NAME" "$APK_PATH" \
+              --title "KaucjaBox ${TAG_NAME}" \
+              --notes "Wersja ${TAG_NAME} (versionCode: ${VERSION_CODE}, wariant: ${APK_VARIANT})." \
+              --generate-notes
+          fi

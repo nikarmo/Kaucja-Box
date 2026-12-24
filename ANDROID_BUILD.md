@@ -54,5 +54,4 @@ Buildy `b15` i `b16` (`-test.apk`) miały jednorazowe klucze. Ich też nie da si
 ## Schemat wersjonowania (SemVer + numer builda)
 
 - **Push na `main` / `master`, PR lub `workflow_dispatch`**: wersja bazowa z `package.json`, `versionName = <MAJOR.MINOR.PATCH>+b<RUN_NUM>`, artefakt `Kaucjusz-android-v<wersja>-b<RUN_NUM>`, plik `Kaucjusz-v<wersja>-b<RUN_NUM>-release.apk` (bez sekretów: `-debug.apk`).
-- **`workflow_dispatch` z zaznaczonym „Opublikuj APK w zakładce Releases”**: ten sam plik trafia dodatkowo do **GitHub Releases** jako wydanie wstępne (np. `debug-v1.0.0-b33`) i nie wygasa po 30 dniach.
 - **Tag `v*` (np. `v1.1.0`)**: `versionName = 1.1.0`, plik `Kaucjusz-v1.1.0-release.apk` automatycznie podpinany pod **GitHub Release**.

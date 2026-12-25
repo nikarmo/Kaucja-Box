@@ -255,22 +255,21 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
   // Real examples:
   // - 2010 0000 2 00050 1125216299 -> deposit packaging, 00050 groszy = 0,50 zł
   // - 2010 0010 2 00000 1421103946 -> packaging without deposit, 0010 groszy = 0,10 zł
+  // - 2010 0030 2 00250 2009110980 -> both: 0,30 zł + 2,50 zł = 2,80 zł
   if (/^2010\d{20}$/.test(code)) {
-    const grosze5 = Number.parseInt(code.slice(9, 14), 10);
     if (!result.detectedStore) {
       result.detectedStore = 'Lidl';
     }
     const withoutDeposit = Number.parseInt(code.slice(4, 8), 10);
-    // How a voucher with both parts is encoded is unknown, so its total is left to OCR
-    if (grosze5 > 0 && withoutDeposit > 0) return result;
-    if (withoutDeposit >= 5 && withoutDeposit % 5 === 0) {
-      result.detectedAmount = withoutDeposit / 100;
-      result.detectedHint = 'Rozpoznano kupon Lidl za opakowania bez kaucji i kwotę z kodu';
-      return result;
-    }
-    if (grosze5 >= 5 && grosze5 <= 50000 && grosze5 % 5 === 0) {
-      result.detectedAmount = grosze5 / 100;
-      result.detectedHint = 'Rozpoznano kupon kaucyjny (Lidl / Tomra) i kwotę z kodu';
+    const deposit = Number.parseInt(code.slice(9, 14), 10);
+    const total = withoutDeposit + deposit;
+    if (total >= 5 && total <= 50000 && withoutDeposit % 5 === 0 && deposit % 5 === 0) {
+      result.detectedAmount = total / 100;
+      result.detectedHint = 'Rozpoznano kupon z butelkomatu (Lidl / Tomra) i kwotę z kodu';
+      // Lidl pays 0,10 zł for each item without deposit; the usual deposit is 0,50 zł
+      if (withoutDeposit > 0 && withoutDeposit % 10 === 0 && deposit % 50 === 0) {
+        result.detectedBottles = withoutDeposit / 10 + deposit / 50;
+      }
       return result;
     }
   }

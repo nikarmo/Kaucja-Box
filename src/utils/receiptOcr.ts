@@ -9,6 +9,7 @@ export interface ReceiptOcrResult {
   bottlesCount?: number;
   expiryDate?: string; // YYYY-MM-DD if explicitly printed on receipt
   issuedDate?: string; // YYYY-MM-DD the voucher was printed
+  validityDays?: number; // e.g. 30 from "ważny 30 dni od daty wydania"
   rawText: string;
 }
 
@@ -136,7 +137,7 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
   let bottlesSum = 0;
   for (const line of lines) {
     const itemMatch = line.match(
-      /\b(\d{1,3})\s*[x×*«%]\s*(?:butelk|buicl|puszk|opakow|szkl|pet|kauc)/i
+      /\b(\d{1,3})\s*[x×*«%]\s*(?:butelk|buicl|puszk|opakow|szkl|pet|kauc|but\b)/i
     );
     if (itemMatch) {
       const n = Number.parseInt(itemMatch[1], 10);
@@ -166,6 +167,10 @@ export function parseReceiptOcrText(rawText: string): ReceiptOcrResult {
 
   const issuedDate = findIssueDate(cleanText, result.expiryDate);
   if (issuedDate) result.issuedDate = issuedDate;
+
+  // Only periods stores really use, so a misread digit (20 for 30) is not taken seriously
+  const validity = Number(cleanText.match(/wa[zż]n[yia]\s+(?:przez\s+)?(\d{2,3})\s*dni/i)?.[1]);
+  if ([14, 30, 60, 90, 100, 120, 180, 365].includes(validity)) result.validityDays = validity;
 
   // 3. Detect refund amount (explicitly ignore T&C lines like "zakupy za 2 zł + wartość" or dates/NIPs)
   const isBoilerplateLine = (line: string) =>
@@ -320,6 +325,24 @@ function findReceiptPaperCrop(
   while (y0 < y1 && rowBright[y0] < rowCut) y0++;
   while (y1 > y0 && rowBright[y1] < rowCut) y1--;
 
+  // Paper filling the whole width often fades into shadow at one end; keep that part
+  if (x1 - x0 >= cols * 0.9) {
+    const meanLuma = (from: number, to: number) => {
+      let sum = 0;
+      let n = 0;
+      for (let ry = from; ry < to; ry++) {
+        for (let cx = 0; cx < cols; cx++) {
+          const i = (ry * step * width + cx * step) * 4;
+          sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          n++;
+        }
+      }
+      return n > 0 ? sum / n : 0;
+    };
+    if (meanLuma(0, y0) >= p85 * 0.55) y0 = 0;
+    if (meanLuma(y1 + 1, rows) >= p85 * 0.55) y1 = rows - 1;
+  }
+
   const padX = Math.round(width * 0.06);
   const padY = Math.round(height * 0.05);
   const rx0 = Math.max(0, x0 * step - padX);
@@ -471,6 +494,7 @@ export async function extractReceiptDataFromBlob(
         bottlesCount: parsed.bottlesCount ?? invParsed.bottlesCount,
         expiryDate: parsed.expiryDate ?? invParsed.expiryDate,
         issuedDate: parsed.issuedDate ?? invParsed.issuedDate,
+        validityDays: parsed.validityDays ?? invParsed.validityDays,
         rawText: `${parsed.rawText}\n${invParsed.rawText}`.trim(),
       };
     }

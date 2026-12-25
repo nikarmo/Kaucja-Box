@@ -9,6 +9,8 @@ import {
 describe('parseDepositBarcode', () => {
   it.each([
     ['Lidl GS1-128', '201000002000501125216299', 'Lidl', 0.5],
+    ['Lidl without deposit', '201000102000001421103946', 'Lidl', 0.1],
+    ['Lidl with both kinds', '201000102000501421103946', 'Lidl', undefined],
     ['Lidl RVM Systems', '2001179100019000005', 'Lidl', 0.05],
     ['EAN-13 Lidl', '2910418006502', 'Lidl', 6.5],
     ['EAN-13 with unknown store', '2100001004506', undefined, 4.5],
@@ -61,6 +63,11 @@ describe('calculateExpiryDate', () => {
   it('adds the store validity across a year boundary', () => {
     expect(calculateExpiryDate(scanned, 'Żabka')).toBe('2027-01-23');
     expect(calculateExpiryDate(scanned, 'nieznany')).toBe('2027-01-23');
+  });
+
+  it('prefers the validity printed on the receipt', () => {
+    expect(parseDepositBarcode('201000102000001421103946').detectedValidityDays).toBe(30);
+    expect(calculateExpiryDate(scanned, 'Lidl', 30)).toBe('2027-01-23');
   });
 
   it('returns null for stores without a limit', () => {

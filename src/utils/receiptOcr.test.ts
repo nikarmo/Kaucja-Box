@@ -52,7 +52,7 @@ describe('parseReceiptOcrText', () => {
         '1x Opakowania jednorazowe 0,50 2+',
         'Kupon jest wazny 30 dni od _daty wydania.'
       )
-    ).toEqual({ store: 'Aldi', bottlesCount: 1, amount: 0.5 });
+    ).toEqual({ store: 'Aldi', bottlesCount: 1, amount: 0.5, validityDays: 30 });
     expect(parse('A1DI', 'NIP: 1070002973').store).toBe('Aldi');
   });
 
@@ -66,6 +66,21 @@ describe('parseReceiptOcrText', () => {
 
   it('does not find a short store name inside another word', () => {
     expect(parse('Geraldine', 'dinozaur', 'nettowy').store).toBeUndefined();
+  });
+
+  it('reads a Lidl voucher for packaging without deposit', () => {
+    expect(
+      parse(
+        'Lidl sp. z o.o sp.k.',
+        'SUMA RABATU',
+        '1x But. bez kaucji 0.10',
+        '1 0.10',
+        'Kupon jest ważny 30 dni od daty jego',
+        'zakupy za min. 2 zł + wartość tego kuponu.',
+        '07:09:41 01-PAź-2025'
+      )
+    ).toEqual({ store: 'Lidl', bottlesCount: 1, amount: 0.1, issuedDate: '2025-10-01', validityDays: 30 });
+    expect(parse('Kupon jest ważny 20 dni od daty').validityDays).toBeUndefined();
   });
 
   it('returns nothing for unreadable text', () => {

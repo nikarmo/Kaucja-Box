@@ -57,6 +57,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   const [expiryFromOcr, setExpiryFromOcr] = useState(false);
   // Validity counts from the day the voucher was printed, when it is known
   const [issuedDate, setIssuedDate] = useState('');
+  const [validityDays, setValidityDays] = useState<number | undefined>();
   const [formError, setFormError] = useState('');
 
   // OCR state
@@ -119,6 +120,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       if (res.bottlesCount !== undefined && (forceOverwrite || !userTouchedBottlesRef.current)) {
         setBottlesInput(String(res.bottlesCount));
       }
+      if (res.validityDays && !fromCode?.detectedValidityDays) setValidityDays(res.validityDays);
       if (res.expiryDate && (forceOverwrite || !userTouchedExpiryRef.current)) {
         setExpiresAtInput(res.expiryDate);
         setExpiryFromOcr(true);
@@ -155,6 +157,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     setOcrBusy(false);
     setExpiryFromOcr(false);
     setIssuedDate(initialScan?.detectedIssuedDate ?? '');
+    setValidityDays(initialScan?.detectedValidityDays);
     userTouchedStoreRef.current = false;
     userTouchedAmountRef.current = false;
     userTouchedBottlesRef.current = false;
@@ -162,6 +165,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
     if (editingVoucher) {
       setIssuedDate('');
+      setValidityDays(undefined);
       setCode(editingVoucher.code);
       setFormat(editingVoucher.format);
       applyStoreValue(editingVoucher.store);
@@ -200,8 +204,6 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           ? String(initialScan.detectedBottles)
           : initialScan.detectedAmount !== undefined && initialScan.detectedAmount >= 0.5
           ? String(Math.round(initialScan.detectedAmount / 0.5))
-          : initialScan.detectedAmount !== undefined && initialScan.detectedAmount > 0
-          ? String(Math.round(initialScan.detectedAmount / 0.05))
           : ''
       );
       setNote('');
@@ -230,8 +232,8 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     const effectiveStore = store === 'Inny sklep' ? customStore.trim() || 'Inny sklep' : store;
     const base = issuedDate ? `${issuedDate}T12:00` : dateInput;
     const baseIso = base ? new Date(base).toISOString() : new Date().toISOString();
-    setExpiresAtInput(calculateExpiryDate(baseIso, effectiveStore) || '');
-  }, [isOpen, store, customStore, dateInput, issuedDate, expiryFromOcr]);
+    setExpiresAtInput(calculateExpiryDate(baseIso, effectiveStore, validityDays) || '');
+  }, [isOpen, store, customStore, dateInput, issuedDate, validityDays, expiryFromOcr]);
 
   if (!isOpen) return null;
 
@@ -536,8 +538,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                     ? 'Z paragonu'
                     : !store
                     ? ''
-                    : getStorePreset(store === 'Inny sklep' ? customStore || 'Inny sklep' : store)
-                        .validityLabel +
+                    : (validityDays
+                        ? `${validityDays} dni`
+                        : getStorePreset(store === 'Inny sklep' ? customStore || 'Inny sklep' : store)
+                            .validityLabel) +
                       (issuedDate && expiresAtInput && !userTouchedExpiryRef.current
                         ? ` od ${issuedDate.split('-').reverse().join('.')}`
                         : '')}

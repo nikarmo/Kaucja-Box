@@ -3,6 +3,11 @@ import { hasRealTime, toIsoDate } from './dates';
 // Deposit vouchers have existed in Poland since this day
 const SYSTEM_START = '2025-10-01';
 
+const MONTHS = [
+  /^sty/i, /^lut/i, /^mar/i, /^kwi/i, /^maj/i, /^cze/i,
+  /^lip/i, /^sie/i, /^wr/i, /^pa/i, /^lis/i, /^gru/i,
+];
+
 const pad = (n: number) => String(n).padStart(2, '0');
 const localIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
@@ -29,6 +34,13 @@ export function findIssueDate(
       ),
       ...[...line.matchAll(/(?<!\d)(\d{2})\s?[-./]\s?(\d{2})\s?[-./]\s?(20\d{2})(?!\d)/g)].map((m) =>
         toIsoDate(m[3], m[2], m[1])
+      ),
+      // Lidl / Tomra: "01-PAź-2025"; the last letter is often misread
+      ...[...line.matchAll(/(?<!\d)(\d{2})\s?[-–.]\s?([a-z]{2}\S)\s?[-–.]\s?(20\d{2})(?!\d)/gi)].map(
+        (m) => {
+          const month = MONTHS.findIndex((re) => re.test(m[2])) + 1;
+          return month > 0 ? toIsoDate(m[3], pad(month), m[1]) : undefined;
+        }
       ),
     ];
     for (const raw of found) {

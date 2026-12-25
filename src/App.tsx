@@ -611,7 +611,7 @@ export default function App() {
                           key={item.store}
                           type="button"
                           onClick={() => setStoreFilter(active ? 'all' : item.store)}
-                          className={`w-full py-3 text-left transition-colors rounded-lg px-2 -mx-2 ${
+                          className={`w-[calc(100%+1rem)] py-3 text-left transition-colors rounded-lg px-2 -mx-2 ${
                             active ? 'bg-brand-soft' : 'hover:bg-surface-alt'
                           }`}
                         >

@@ -248,7 +248,7 @@ export const MonthlyStatsView: React.FC<MonthlyStatsViewProps> = ({
                   key={item.store}
                   type="button"
                   onClick={() => onFilterStoreAndOpenVouchers?.(item.store)}
-                  className="w-full py-3.5 text-left hover:bg-surface-alt transition-colors rounded-lg px-1 -mx-1"
+                  className="w-[calc(100%+0.5rem)] py-3.5 text-left hover:bg-surface-alt transition-colors rounded-lg px-1 -mx-1"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">

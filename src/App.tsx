@@ -666,7 +666,7 @@ export default function App() {
               {/* Quick Offline / Install Card */}
               <div className="bg-surface border border-line rounded-2xl p-5 space-y-3">
                 <h2 className="font-display text-sm font-semibold text-ink">
-                  Wersja mobilna na Androida
+                  Kaucjusz na telefonie i tablecie
                 </h2>
                 <p className="text-xs text-muted leading-relaxed">
                   Wszystkie zeskanowane kody zapisują się lokalnie w pamięci urządzenia i są gotowe do pokazania przy kasie nawet bez zasięgu.

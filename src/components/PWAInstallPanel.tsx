@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Download,
@@ -66,37 +67,66 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
           <Smartphone className="w-4 h-4 text-brand-ink shrink-0" />
           <span>{compact ? 'Zainstaluj' : 'Dodaj na ekran główny'}</span>
         </button>
-
-        {showIOSGuide && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-            role="dialog"
-            aria-modal="true"
-          >
-            <div className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-xl space-y-4">
-              <h3 className="font-display text-lg font-semibold text-ink">
-                Instalacja na iPhone / iPad
-              </h3>
-              <ol className="text-sm text-muted space-y-2 list-decimal list-inside leading-relaxed">
-                <li>Kliknij przycisk <strong>Udostępnij</strong> na dolnym pasku Safari.</li>
-                <li>Przewiń w dół i wybierz <strong>Do ekranu początkowego</strong>.</li>
-                <li>Potwierdź przyciskiem <strong>Dodaj</strong> — ikona Kaucjusza pojawi się jak zwykła aplikacja.</li>
-              </ol>
-              <button
-                type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="w-full min-h-[44px] rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors"
-              >
-                Rozumiem
-              </button>
-            </div>
-          </div>
-        )}
+        {showIOSGuide && <IOSInstallGuide onClose={() => setShowIOSGuide(false)} />}
       </>
     );
   }
 
   return null;
+};
+
+const IOSInstallSteps: React.FC = () => (
+  <div className="text-sm text-muted leading-relaxed space-y-3">
+    <ol className="space-y-2 list-decimal list-outside pl-5">
+      <li>
+        Otwórz tę stronę w <strong>Safari</strong>, a nie w oknie WhatsAppa czy Messengera.
+      </li>
+      <li>
+        Dotknij <strong>Udostępnij</strong> (kwadrat ze strzałką w górę). Jeśli go nie widać, najpierw
+        dotknij <strong>⋯</strong>.
+      </li>
+      <li>
+        Przewiń i wybierz <strong>Do ekranu początkowego</strong>, a potem <strong>Dodaj</strong>.
+      </li>
+    </ol>
+    <p className="rounded-xl bg-warn-soft border border-warn-line text-warn text-xs p-3">
+      Zainstalowany Kaucjusz ma osobną pamięć. Kupony zapisane w Safari przenieś przez „Kopia JSON”
+      i „Import JSON” w zakładce „Aplikacja”.
+    </p>
+  </div>
+);
+
+const IOSInstallGuide: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  // Outside the top bar: its blur would otherwise confine the window to the bar
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ios-install-title"
+    >
+      <div className="w-full max-w-sm max-h-full overflow-y-auto rounded-2xl bg-surface p-6 shadow-xl space-y-4">
+        <h3 id="ios-install-title" className="font-display text-lg font-semibold text-ink">
+          Instalacja na iPhonie i iPadzie
+        </h3>
+        <IOSInstallSteps />
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full min-h-[44px] rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors"
+        >
+          Rozumiem
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
 };
 
 const THEME_OPTIONS: { value: ThemeSetting; label: string }[] = [
@@ -128,7 +158,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   onLoadSamples,
   onClearAll,
 }) => {
-  const { isInstalled, isInstallable, isAndroid } = usePWAInstall();
+  const { isInstalled, isInstallable, isAndroid, isIOS } = usePWAInstall();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [reminderError, setReminderError] = useState('');
@@ -204,7 +234,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           </div>
           <div className="space-y-1">
             <h2 className="font-display text-base font-semibold text-ink">
-              Aplikacja na telefon Android (PWA / Offline)
+              Kaucjusz na telefonie
             </h2>
             <p className="text-sm text-muted leading-relaxed">
               Kaucjusz działa w trybie samodzielnej aplikacji bez przeglądarki i zapisuje wszystkie kupony lokalnie w pamięci telefonu — nawet bez dostępu do internetu w sklepie.
@@ -212,11 +242,13 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           </div>
         </div>
 
-        {isInstalled ? (
+        {isInstalled || Capacitor.isNativePlatform() ? (
           <div className="flex items-center gap-2 text-sm font-medium text-brand-ink bg-brand-soft rounded-xl px-4 py-3">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>Aplikacja jest już zainstalowana na tym urządzeniu.</span>
           </div>
+        ) : isIOS ? (
+          <IOSInstallSteps />
         ) : (
           <div className="space-y-3">
             <PWAInstallButton />

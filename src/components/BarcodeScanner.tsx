@@ -605,7 +605,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
       {mode === 'camera' ? (
         <div data-theme="light" className="bg-camera border border-camera-line rounded-2xl overflow-hidden shadow-sm">
           {/* Tall full-frame portrait camera preview */}
-          <div className="relative bg-camera scanner-preview aspect-[3/4] w-full overflow-hidden flex items-center justify-center">
+          <div className="relative bg-camera scanner-preview w-full overflow-hidden flex items-center justify-center">
             <video
               ref={videoRef}
               playsInline

@@ -161,10 +161,10 @@
   padding-bottom: var(--inset-bottom);
 }
 
-/* Leaves room for both bars, the mode switch and the shutter on one screen */
+/* Leaves room for both bars, the mode switch and the shutter, with equal gaps above and below */
 .scanner-preview {
   min-height: 13rem;
-  max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 19.5rem);
+  height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 18.9375rem);
 }
 
 /* Fills the screen down to the bottom bar, so nothing below shows cut in half */
@@ -178,6 +178,8 @@
   }
 
   .scanner-preview {
+    height: auto;
+    aspect-ratio: 3 / 4;
     max-height: min(64vh, 100dvh - 21.5rem);
   }
 }

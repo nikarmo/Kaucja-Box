@@ -58,8 +58,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   // Validity counts from the day the voucher was printed, when it is known
   const [issuedDate, setIssuedDate] = useState('');
   const [printedValidity, setPrintedValidity] = useState<number | undefined>();
-  // Lidl extended its vouchers to 100 days in October 2026; older receipts still say 30
-  const validityDays = store === 'Lidl' ? undefined : printedValidity;
+  // Lidl (100 days) and Biedronka (120 days) extended their vouchers in autumn 2026;
+  // older receipts still say 30
+  const validityDays = store === 'Lidl' || store === 'Biedronka' ? undefined : printedValidity;
   const [formError, setFormError] = useState('');
 
   // OCR state

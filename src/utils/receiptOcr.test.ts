@@ -83,6 +83,16 @@ describe('parseReceiptOcrText', () => {
     expect(parse('Kupon jest ważny 20 dni od daty').validityDays).toBeUndefined();
   });
 
+  it('reads the total of an older Biedronka voucher', () => {
+    const items = ['30x Puszka 15.00', '115x But. plastikowa 57.50'];
+    expect(parse('Biedronka', ...items, '145 72.50')).toEqual({
+      store: 'Biedronka',
+      bottlesCount: 145,
+      amount: 72.5,
+    });
+    expect(parse('Biedronka', ...items).amount).toBe(72.5);
+  });
+
   it('returns nothing for unreadable text', () => {
     expect(parse('~~ ;; ||')).toEqual({});
     expect(parse('')).toEqual({});

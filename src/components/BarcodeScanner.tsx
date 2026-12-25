@@ -556,7 +556,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="flex flex-col gap-3.5">
       <input
         ref={fileInputRef}
         type="file"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildVoucherLink, readVoucherLink, type SharedVoucher } from './voucherLink';
+import { buildAppIntentUrl, buildVoucherLink, findSharedVoucher, readVoucherLink, type SharedVoucher } from './voucherLink';
 
 const now = new Date('2026-12-25T10:00:00.000Z');
 const voucher: SharedVoucher = {
@@ -59,5 +59,26 @@ describe('voucher links', () => {
     ['too many fields', 'Lidl;2.80;123;2027-04-04;8;QR_CODE;x'],
   ])('rejects a damaged link: %s', (_, data) => {
     expect(readVoucherLink(`#kupon=${data}`)).toBeNull();
+  });
+});
+
+describe('findSharedVoucher', () => {
+  it('finds the link inside a message', () => {
+    const link = buildVoucherLink(voucher);
+    expect(findSharedVoucher(`Kupon Lidl\nZapisz: ${link}\nmiłego dnia`, now)).toEqual(voucher);
+    expect(findSharedVoucher(`(${link}).`, now)).toEqual(voucher);
+  });
+
+  it('reads the address that opens the Android app', () => {
+    const polish = { ...voucher, store: 'Żabka; „50%”' };
+    const intent = buildAppIntentUrl(polish);
+    expect(intent).toContain('scheme=kaucjusz;package=pl.kaucjusz.app;');
+    const opened = `kaucjusz://kupon/${intent.slice('intent://kupon/'.length, intent.indexOf('#Intent'))}`;
+    expect(findSharedVoucher(opened, now)).toEqual(polish);
+  });
+
+  it('tells a damaged link from ordinary text', () => {
+    expect(findSharedVoucher('https://nikarmo.github.io/Kaucjusz/#kupon=Lidl;2.80')).toBeNull();
+    expect(findSharedVoucher('9841472552221179751907300603')).toBeUndefined();
   });
 });

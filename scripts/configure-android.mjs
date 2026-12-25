@@ -32,6 +32,47 @@ function patchManifest() {
     fs.writeFileSync(manifestPath, xml, 'utf8');
     console.log('Zaktualizowano AndroidManifest.xml (uprawnienia aparatu).');
   }
+
+  // Vouchers shared from other apps and opened from links
+  if (!xml.includes('android.intent.action.SEND')) {
+    const launcher = /(<category android:name="android\.intent\.category\.LAUNCHER" \/>\s*<\/intent-filter>)/;
+    if (!launcher.test(xml)) throw new Error('Nie znaleziono głównego intent-filter w AndroidManifest.xml.');
+    const filter = (body) => `\n\n            <intent-filter>\n${body.map((l) => `                ${l}`).join('\n')}\n            </intent-filter>`;
+    const view = [
+      '<action android:name="android.intent.action.VIEW" />',
+      '<category android:name="android.intent.category.DEFAULT" />',
+      '<category android:name="android.intent.category.BROWSABLE" />',
+    ];
+    const filters = [
+      filter([
+        '<action android:name="android.intent.action.SEND" />',
+        '<category android:name="android.intent.category.DEFAULT" />',
+        '<data android:mimeType="image/*" />',
+        '<data android:mimeType="text/plain" />',
+      ]),
+      filter([...view, '<data android:scheme="kaucjusz" android:host="kupon" />']),
+      filter([
+        ...view,
+        '<data android:scheme="https" android:host="nikarmo.github.io" android:pathPrefix="/Kaucjusz" />',
+      ]),
+    ];
+    xml = xml.replace(launcher, (match) => match + filters.join(''));
+    fs.writeFileSync(manifestPath, xml, 'utf8');
+    console.log('Dodano odbieranie udostępnionych kuponów i linków.');
+  }
+}
+
+// 1b. Native code: the plugin that receives shared vouchers
+function copyNativeSources() {
+  const scriptDir = path.dirname(new URL(import.meta.url).pathname);
+  const target = path.join(appDir, 'src', 'main', 'java', 'pl', 'kaucjusz', 'app');
+  if (!fs.existsSync(path.join(target, 'MainActivity.java'))) {
+    throw new Error(`Nie znaleziono MainActivity.java w ${target}.`);
+  }
+  for (const file of ['MainActivity.java', 'SharedContentPlugin.java']) {
+    fs.copyFileSync(path.join(scriptDir, 'android', file), path.join(target, file));
+  }
+  console.log('Skopiowano natywny kod odbierania udostępnionych kuponów.');
 }
 
 // 2. Copy persistent debug keystore (Base64) so CI debug builds keep a constant signature
@@ -255,6 +296,7 @@ function patchIcons() {
 }
 
 patchManifest();
+copyNativeSources();
 copyPersistentDebugKeystore();
 patchBuildGradle();
 patchIcons();

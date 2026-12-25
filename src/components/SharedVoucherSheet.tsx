@@ -1,6 +1,7 @@
 import React from 'react';
-import { AlertTriangle, Download, X } from 'lucide-react';
-import type { SharedVoucher } from '../utils/voucherLink';
+import { Capacitor } from '@capacitor/core';
+import { AlertTriangle, Download, Smartphone, X } from 'lucide-react';
+import { buildAppIntentUrl, type SharedVoucher } from '../utils/voucherLink';
 import { formatPLN, getStorePreset, getVoucherExpiryInfo } from '../utils/voucherParser';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
@@ -20,6 +21,7 @@ export const SharedVoucherSheet: React.FC<SharedVoucherSheetProps> = ({
 }) => {
   const preset = getStorePreset(voucher.store);
   const expiry = getVoucherExpiryInfo(voucher);
+  const canOpenApp = !Capacitor.isNativePlatform() && /android/i.test(navigator.userAgent);
   const warning = alreadySaved
     ? 'Masz już ten kupon w portfelu.'
     : expiry.state === 'expired'
@@ -87,6 +89,15 @@ export const SharedVoucherSheet: React.FC<SharedVoucherSheetProps> = ({
             {!alreadySaved && <Download className="w-4 h-4 shrink-0" />}
             <span>{alreadySaved ? 'Zamknij' : 'Zapisz u siebie'}</span>
           </button>
+          {canOpenApp && (
+            <a
+              href={buildAppIntentUrl(voucher)}
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors"
+            >
+              <Smartphone className="w-4 h-4 text-muted shrink-0" />
+              <span>Otwórz w zainstalowanej aplikacji</span>
+            </a>
+          )}
         </div>
       </div>
     </div>

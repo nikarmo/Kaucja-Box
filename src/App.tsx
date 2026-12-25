@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -32,6 +32,7 @@ import {
   getVoucherExpiryInfo,
 } from './utils/voucherParser';
 import { readVoucherLink, type SharedVoucher } from './utils/voucherLink';
+import { listenForSharedContent } from './utils/sharedContent';
 import { shareVoucher } from './utils/voucherShare';
 import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
 
@@ -63,6 +64,8 @@ export default function App() {
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
   const [showAtTill, setShowAtTill] = useState(false);
   const [sharedVoucher, setSharedVoucher] = useState<SharedVoucher | null>(null);
+  const [incomingImage, setIncomingImage] = useState<File | null>(null);
+  const clearIncomingImage = useCallback(() => setIncomingImage(null), []);
   const [toast, setToast] = useState<{ message: string; onUndo?: () => void } | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
 
@@ -74,19 +77,44 @@ export default function App() {
 
   const reminders = useExpiryReminders(vouchers);
 
+  const openSharedVoucher = (shared: SharedVoucher | null) => {
+    if (shared) setSharedVoucher(shared);
+    else showToast('Ten link do kuponu jest uszkodzony lub niepełny.');
+  };
+
   // A voucher opened from a shared link
   useEffect(() => {
     const open = () => {
       const shared = readVoucherLink(window.location.hash);
       if (shared === undefined) return;
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      if (shared) setSharedVoucher(shared);
-      else showToast('Ten link do kuponu jest uszkodzony lub niepełny.');
+      openSharedVoucher(shared);
     };
     open();
     window.addEventListener('hashchange', open);
     return () => window.removeEventListener('hashchange', open);
   }, []);
+
+  // Links and pictures that other Android apps send to Kaucjusz
+  useEffect(
+    () =>
+      listenForSharedContent(
+        (content) => {
+          if (content.kind === 'voucher') return openSharedVoucher(content.voucher);
+          if (content.kind === 'damaged') return openSharedVoucher(null);
+          if (content.kind === 'unknown') return showToast('W tym tekście nie ma linku do kuponu.');
+          setSharedVoucher(null);
+          setShowAtTill(false);
+          setSelectedVoucherId(null);
+          setPendingScan(null);
+          setEditingVoucher(null);
+          setIncomingImage(content.file);
+          setActiveTab('scanner');
+        },
+        () => showToast('Nie udało się odczytać udostępnionego kuponu.')
+      ),
+    []
+  );
 
   const selectedVoucher = useMemo(
     () => vouchers.find((v) => v.id === selectedVoucherId) || null,
@@ -671,6 +699,9 @@ export default function App() {
             <BarcodeScanner
               isActive={activeTab === 'scanner' && !isFormOpen}
               onDetected={handleBarcodeDetected}
+              onLink={openSharedVoucher}
+              incomingImage={incomingImage}
+              onIncomingDone={clearIncomingImage}
             />
 
             <div className="bg-surface border border-line rounded-2xl p-4 text-xs text-muted leading-relaxed">

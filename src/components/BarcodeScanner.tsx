@@ -32,10 +32,16 @@ import {
   prewarmReceiptOcr,
   type ReceiptOcrResult,
 } from '../utils/receiptOcr';
+import { findSharedVoucher, type SharedVoucher } from '../utils/voucherLink';
 import { generateSampleRvmBarcode, parseDepositBarcode } from '../utils/voucherParser';
 
 interface BarcodeScannerProps {
   onDetected: (result: ParsedBarcodeResult) => void;
+  /** Link pasted instead of a code; null when it is damaged. */
+  onLink: (voucher: SharedVoucher | null) => void;
+  /** Picture shared from another app, read like one from the gallery. */
+  incomingImage: File | null;
+  onIncomingDone: () => void;
   isActive: boolean;
 }
 
@@ -43,7 +49,13 @@ interface NativeImageCapture {
   takePhoto: () => Promise<Blob>;
 }
 
-export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isActive }) => {
+export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
+  onDetected,
+  onLink,
+  incomingImage,
+  onIncomingDone,
+  isActive,
+}) => {
   const [mode, setMode] = useState<'camera' | 'manual'>('camera');
   const [cameraState, setCameraState] = useState<'idle' | 'starting' | 'running' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -355,6 +367,8 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
   }, [stopCamera]);
 
   useEffect(() => {
+    // The camera can wait until a shared picture is read
+    if (isActive && incomingImage) return;
     if (isActive && mode === 'camera') {
       const timer = window.setTimeout(() => {
         void startCamera();
@@ -372,7 +386,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       stopCamera();
       clearCapturedPreview();
     }
-  }, [isActive, mode, startCamera, stopCamera, clearCapturedPreview]);
+  }, [isActive, mode, incomingImage, startCamera, stopCamera, clearCapturedPreview]);
 
   const toggleTorch = async () => {
     const track = trackRef.current;
@@ -425,6 +439,14 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
     },
     [handleDecoded]
   );
+
+  const handledImageRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (!incomingImage || !isActive || handledImageRef.current === incomingImage) return;
+    handledImageRef.current = incomingImage;
+    setMode('camera');
+    void processReceiptFile(incomingImage).finally(onIncomingDone);
+  }, [incomingImage, isActive, processReceiptFile, onIncomingDone]);
 
   const capturePhotoFromCamera = async () => {
     if (photoBusy || cameraState !== 'running') return;
@@ -519,6 +541,12 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
     e.preventDefault();
     const cleaned = manualCode.trim();
     if (!cleaned) return;
+    const linked = findSharedVoucher(cleaned);
+    if (linked !== undefined) {
+      if (linked) setManualCode('');
+      onLink(linked);
+      return;
+    }
     const fmt = /^\d{13}$/.test(cleaned)
       ? 'EAN_13'
       : /^\d{8}$/.test(cleaned)
@@ -800,7 +828,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
               htmlFor="manual-barcode-input"
               className="block text-sm font-medium text-ink mb-1.5"
             >
-              Numer kodu kreskowego z kuponu
+              Numer kodu lub link do kuponu
             </label>
             <input
               id="manual-barcode-input"
@@ -813,7 +841,8 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
               className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-line-strong bg-surface-alt font-mono text-base tracking-wider text-ink placeholder:text-placeholder focus:outline-none focus:ring-2 focus:ring-brand-ink focus:border-brand-ink"
             />
             <p className="mt-2 text-xs text-muted">
-              Obsługuje kody CODE-128 (Biedronka, Lidl, RVM Systems), EAN-13, EAN-8, ITF i QR.
+              Obsługuje kody CODE-128 (Biedronka, Lidl, RVM Systems), EAN-13, EAN-8, ITF i QR oraz linki
+              udostępnione z Kaucjusza.
             </p>
           </div>
 

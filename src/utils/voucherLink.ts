@@ -60,3 +60,18 @@ export function readVoucherLink(hash: string, now = new Date()): SharedVoucher |
     return null;
   }
 }
+
+/** Finds a voucher link in any text, e.g. a whole message; results as in readVoucherLink. */
+export function findSharedVoucher(text: string, now?: Date): SharedVoucher | null | undefined {
+  const data = text.match(/(?:#kupon=|kaucjusz:\/\/kupon\/?\?d=)([^\s<>"]*)/)?.[1];
+  // Punctuation after the link belongs to the sentence
+  return data === undefined ? undefined : readVoucherLink(HASH_KEY + data.replace(/[.,!?)]+$/, ''), now);
+}
+
+/** Opens the Android app from a web page; without the app the browser returns to the link. */
+export function buildAppIntentUrl(voucher: SharedVoucher): string {
+  const link = buildVoucherLink(voucher);
+  const data = encodeURIComponent(link.slice(link.indexOf(HASH_KEY) + HASH_KEY.length));
+  const fallback = encodeURIComponent(link);
+  return `intent://kupon/?d=${data}#Intent;scheme=kaucjusz;package=pl.kaucjusz.app;S.browser_fallback_url=${fallback};end`;
+}

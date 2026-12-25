@@ -70,7 +70,7 @@ function copyNativeSources() {
     throw new Error(`Nie znaleziono MainActivity.java w ${target}.`);
   }
   for (const file of ['MainActivity.java', 'SharedContentPlugin.java']) {
-    fs.copyFileSync(path.join(scriptDir, 'android', file), path.join(target, file));
+    fs.copyFileSync(path.join(scriptDir, 'native', file), path.join(target, file));
   }
   console.log('Skopiowano natywny kod odbierania udostępnionych kuponów.');
 }

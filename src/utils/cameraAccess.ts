@@ -69,29 +69,6 @@ export function cameraErrorMessage(
   return 'Nie udało się uruchomić aparatu. Zrób zdjęcie aparatem telefonu, wybierz je z galerii lub wpisz kod ręcznie.';
 }
 
-/** Short text for a screenshot, so that a refusal can be told apart from afar */
-export function cameraErrorDetails(
-  err: unknown,
-  permission: PermissionState | undefined,
-  elapsedMs: number
-): string {
-  const ua = navigator.userAgent;
-  const browser =
-    ua.match(/(?:SamsungBrowser|Firefox|EdgA|OPR|FBAV|Instagram)\/[\d]+/)?.[0] ??
-    ua.match(/Chrome\/\d+/)?.[0] ??
-    'inna';
-  const message = err instanceof Error ? err.message : String(err);
-  return [
-    errorName(err) || 'Error',
-    message,
-    `zgoda: ${permission ?? 'nieznana'}`,
-    `${Math.round(elapsedMs)} ms`,
-    /; wv\)/.test(ua) ? `${browser} (w aplikacji)` : browser,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
 export function describePlatform() {
   return {
     native: Capacitor.isNativePlatform(),

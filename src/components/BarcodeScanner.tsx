@@ -48,6 +48,9 @@ interface NativeImageCapture {
   takePhoto: () => Promise<Blob>;
 }
 
+const BLANK_POSTER =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
   onDetected,
   onLink,
@@ -256,9 +259,9 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
     if (!mountedRef.current) return;
     ensureZXingReady();
     setErrorMessage('');
-    setCameraState('starting');
-
+    // Resets the state to idle, so it has to come first
     stopCamera();
+    setCameraState('starting');
 
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       setCameraState('error');
@@ -609,9 +612,11 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
               playsInline
               muted
               autoPlay
+              // Android WebView draws its own grey play icon until the first frame
+              poster={BLANK_POSTER}
               className={`w-full h-full object-cover transition-transform duration-200 ${
                 zoom2x ? 'scale-125' : 'scale-100'
-              } ${capturedPreviewUrl ? 'opacity-0' : 'opacity-100'}`}
+              } ${cameraState === 'running' && !capturedPreviewUrl ? 'opacity-100' : 'opacity-0'}`}
             />
 
             {/* Frozen captured photo preview during decoding or retry */}

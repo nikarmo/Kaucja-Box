@@ -21,6 +21,12 @@ import {
   ensureZXingReady,
 } from '../utils/barcodeDecoder';
 import {
+  cameraErrorMessage,
+  describePlatform,
+  openCamera,
+  queryCameraPermission,
+} from '../utils/cameraAccess';
+import {
   extractReceiptDataFromBlob,
   prewarmReceiptOcr,
   type ReceiptOcrResult,
@@ -58,6 +64,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
   const decodingRef = useRef(false);
   const frameTickRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const phoneCameraInputRef = useRef<HTMLInputElement | null>(null);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
   const mountedRef = useRef(true);
   const zoom2xRef = useRef(false);
@@ -250,14 +257,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1920, min: 1280 },
-          height: { ideal: 1080, min: 720 },
-        },
-      });
+      const stream = await openCamera();
 
       if (!mountedRef.current) {
         stream.getTracks().forEach((t) => t.stop());
@@ -300,23 +300,31 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       frameTickRef.current = 0;
     } catch (err) {
       if (!mountedRef.current) return;
+      const permission = await queryCameraPermission();
+      if (!mountedRef.current) return;
+      setErrorMessage(cameraErrorMessage(err, permission?.state, describePlatform()));
       setCameraState('error');
-      const raw = err instanceof Error ? err.message : String(err);
-      if (/Permission|NotAllowed|denied/i.test(raw)) {
-        setErrorMessage(
-          'Brak dostępu do aparatu. Zezwól aplikacji na użycie kamery albo wybierz zdjęcie z galerii.'
-        );
-      } else if (/NotFound|Requested device not found/i.test(raw)) {
-        setErrorMessage(
-          'Nie wykryto aparatu w tym urządzeniu. Możesz wybrać zdjęcie kuponu z galerii lub wpisać kod ręcznie.'
-        );
-      } else {
-        setErrorMessage(
-          'Nie udało się uruchomić aparatu. Wybierz zdjęcie z galerii lub wpisz kod ręcznie.'
-        );
-      }
     }
   }, [stopCamera]);
+
+  // Start by itself once the user unblocks the camera in the browser settings
+  useEffect(() => {
+    if (cameraState !== 'error' || !isActive || mode !== 'camera') return;
+    let cancelled = false;
+    let status: PermissionStatus | undefined;
+    const onChange = () => {
+      if (status?.state === 'granted') void startCamera();
+    };
+    void queryCameraPermission().then((s) => {
+      if (cancelled || !s) return;
+      status = s;
+      s.addEventListener('change', onChange);
+    });
+    return () => {
+      cancelled = true;
+      status?.removeEventListener('change', onChange);
+    };
+  }, [cameraState, isActive, mode, startCamera]);
 
   // Run auto-scan interval only when user explicitly enables Auto-skan
   useEffect(() => {
@@ -524,6 +532,15 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
         onChange={handlePhotoUpload}
         className="hidden"
       />
+      {/* Opens the phone's own camera app, which needs no permission for this page */}
+      <input
+        ref={phoneCameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handlePhotoUpload}
+        className="hidden"
+      />
 
       {/* Mode Switcher */}
       <div className="grid grid-cols-2 gap-1 p-1 bg-track rounded-xl">
@@ -698,11 +715,11 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                   </button>
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
+                    onClick={() => phoneCameraInputRef.current?.click()}
                     className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-brand text-white text-sm font-medium hover:bg-brand-hover transition-colors"
                   >
-                    <ImageUp className="w-4 h-4" />
-                    <span>Wybierz z galerii</span>
+                    <Camera className="w-4 h-4" />
+                    <span>Aparat telefonu</span>
                   </button>
                 </div>
               </div>

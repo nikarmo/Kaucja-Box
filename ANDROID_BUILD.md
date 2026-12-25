@@ -65,4 +65,4 @@ Buildy `b15` i `b16` (`-test.apk`) miały jednorazowe klucze. Ich też nie da si
 
 ## Aktualizacje w aplikacji
 
-Razem ze stroną publikują się `version.json` i `Kaucjusz-<versionCode>.apk`. Aplikacja na Androidzie sprawdza ten plik po uruchomieniu (potem co 12 godzin), pokazuje pasek o nowszej wersji i po dotknięciu „Aktualizuj” pobiera APK i otwiera instalator Androida. Instalację zawsze potwierdza użytkownik, a Android odrzuci plik podpisany innym kluczem.
+Razem ze stroną publikują się `version.json` i `Kaucjusz-<versionCode>.apk`. Aplikacja na Androidzie sprawdza ten plik przy każdym otwarciu, także po powrocie z tła (najwyżej raz na minutę), pokazuje pasek o nowszej wersji i po dotknięciu „Aktualizuj” pobiera APK i otwiera instalator Androida. Instalację zawsze potwierdza użytkownik, a Android odrzuci plik podpisany innym kluczem.

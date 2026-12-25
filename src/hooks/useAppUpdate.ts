@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { APP_VERSION_INFO } from '../lib/appVersion';
 import { AppUpdate, checkForUpdate, type AppUpdateInfo } from '../utils/appUpdate';
 
-const CHECK_EVERY_MS = 12 * 60 * 60 * 1000;
+/** Opening the app can report itself several times at once */
+const MIN_GAP_MS = 60 * 1000;
 const DISMISSED_KEY = 'kaucjusz_update_dismissed_v1';
 
 function readDismissed(): string | null {
@@ -21,33 +23,47 @@ export function useAppUpdate() {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [dismissedVersion, setDismissedVersion] = useState(readDismissed);
-  const lastSuccess = useRef(0);
+  const lastCheck = useRef(-Infinity);
+  const installing = useRef(false);
+  const known = useRef<AppUpdateInfo | null>(null);
 
   const check = useCallback(async () => {
-    setStatus('Sprawdzam…');
+    lastCheck.current = Date.now();
+    if (!known.current) setStatus('Sprawdzam…');
     try {
       const found = await checkForUpdate(APP_VERSION_INFO.buildNumber);
-      lastSuccess.current = Date.now();
+      if (installing.current) return;
+      known.current = found;
       setUpdate(found);
       setStatus(found ? '' : 'Masz najnowszą wersję.');
     } catch {
-      setStatus('Nie udało się sprawdzić. Sprawdź połączenie z internetem.');
+      lastCheck.current = -Infinity;
+      // An update found earlier can still be installed
+      if (!known.current) setStatus('Nie udało się sprawdzić. Sprawdź połączenie z internetem.');
     }
   }, []);
 
   useEffect(() => {
     if (!supported) return;
-    const checkIfDue = () => {
-      const due = Date.now() - lastSuccess.current > CHECK_EVERY_MS;
-      if (due && document.visibilityState === 'visible') void check();
+    // On every opening, also when Android kept the app in the background
+    const checkOnOpen = () => {
+      if (installing.current || document.visibilityState !== 'visible') return;
+      if (Date.now() - lastCheck.current > MIN_GAP_MS) void check();
     };
-    checkIfDue();
-    document.addEventListener('visibilitychange', checkIfDue);
-    return () => document.removeEventListener('visibilitychange', checkIfDue);
+    checkOnOpen();
+    const resume = NativeApp.addListener('resume', checkOnOpen);
+    document.addEventListener('visibilitychange', checkOnOpen);
+    window.addEventListener('online', checkOnOpen);
+    return () => {
+      void resume.then((handle) => handle.remove());
+      document.removeEventListener('visibilitychange', checkOnOpen);
+      window.removeEventListener('online', checkOnOpen);
+    };
   }, [supported, check]);
 
   const install = async () => {
     if (!update || busy) return;
+    installing.current = true;
     setBusy(true);
     setStatus('Pobieranie…');
     const progress = AppUpdate.addListener('progress', ({ percent }) => setStatus(`Pobieranie… ${percent}%`));
@@ -63,6 +79,7 @@ export function useAppUpdate() {
     } catch {
       setStatus('Nie udało się pobrać aktualizacji. Spróbuj ponownie.');
     } finally {
+      installing.current = false;
       setBusy(false);
       void progress.then((handle) => handle.remove());
     }

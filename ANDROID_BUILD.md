@@ -56,6 +56,8 @@ Buildy `b15` i `b16` (`-test.apk`) miały jednorazowe klucze. Ich też nie da si
 - **Push na `main` / `master`, PR lub `workflow_dispatch`**: wersja bazowa z `package.json`, `versionName = <MAJOR.MINOR.PATCH>+b<RUN_NUM>`, artefakt `Kaucjusz-android-v<wersja>-b<RUN_NUM>`, plik `Kaucjusz-v<wersja>-b<RUN_NUM>-release.apk` (bez sekretów: `-debug.apk`).
 - **Tag `v*` (np. `v1.1.0`)**: `versionName = 1.1.0`, plik `Kaucjusz-v1.1.0-release.apk` automatycznie podpinany pod **GitHub Release**.
 
+Wersję w `package.json` podnosimy przy każdym scaleniu z `main`: `npm version minor --no-git-tag-version` przy nowej funkcji (1.1.0 → 1.2.0), `npm version patch --no-git-tag-version` przy samych poprawkach (1.1.0 → 1.1.1). Numer builda rośnie sam i to on decyduje, czy aplikacja zaproponuje aktualizację.
+
 ## Stały link do APK
 
 `https://nikarmo.github.io/Kaucjusz/Kaucjusz.apk` pobiera najnowszą wersję z `main` bez konta GitHub.

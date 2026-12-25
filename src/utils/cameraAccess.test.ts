@@ -22,6 +22,13 @@ describe('cameraErrorMessage', () => {
     );
   });
 
+  it('points to the phone settings when the browser refused without asking', () => {
+    const refused = (platform: typeof web & { embedded?: boolean }) =>
+      cameraErrorMessage(blocked, 'prompt', platform, true);
+    expect(refused(web)).toContain('odmówiła bez pytania');
+    expect(refused({ ...web, embedded: true })).toContain('wewnątrz innej aplikacji');
+  });
+
   it('tells a busy camera from a missing one', () => {
     expect(cameraErrorMessage(named('NotReadableError'), 'granted', web)).toContain('zajęty');
     expect(cameraErrorMessage(named('NotFoundError'), 'granted', web)).toContain('Nie wykryto');

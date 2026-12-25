@@ -21,6 +21,7 @@ import {
   ensureZXingReady,
 } from '../utils/barcodeDecoder';
 import {
+  cameraErrorDetails,
   cameraErrorMessage,
   describePlatform,
   openCamera,
@@ -46,6 +47,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
   const [mode, setMode] = useState<'camera' | 'manual'>('camera');
   const [cameraState, setCameraState] = useState<'idle' | 'starting' | 'running' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [errorDetails, setErrorDetails] = useState('');
   const [torchOn, setTorchOn] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
   const [zoom2x, setZoom2x] = useState(false);
@@ -244,6 +246,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
     if (!mountedRef.current) return;
     ensureZXingReady();
     setErrorMessage('');
+    setErrorDetails('');
     setCameraState('starting');
 
     stopCamera();
@@ -256,6 +259,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       return;
     }
 
+    const startedAt = performance.now();
     try {
       const stream = await openCamera();
 
@@ -300,9 +304,11 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
       frameTickRef.current = 0;
     } catch (err) {
       if (!mountedRef.current) return;
+      const elapsed = performance.now() - startedAt;
       const permission = await queryCameraPermission();
       if (!mountedRef.current) return;
-      setErrorMessage(cameraErrorMessage(err, permission?.state, describePlatform()));
+      setErrorMessage(cameraErrorMessage(err, permission?.state, describePlatform(), elapsed < 400));
+      setErrorDetails(cameraErrorDetails(err, permission?.state, elapsed));
       setCameraState('error');
     }
   }, [stopCamera]);
@@ -704,6 +710,9 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onDetected, isAc
                 <p className="text-sm text-white/85 max-w-xs leading-relaxed">
                   {errorMessage}
                 </p>
+                {errorDetails && (
+                  <p className="mt-2 text-[11px] text-white/60 max-w-xs break-words">{errorDetails}</p>
+                )}
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"

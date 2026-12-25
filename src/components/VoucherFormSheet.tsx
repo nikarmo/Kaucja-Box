@@ -57,7 +57,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   const [expiryFromOcr, setExpiryFromOcr] = useState(false);
   // Validity counts from the day the voucher was printed, when it is known
   const [issuedDate, setIssuedDate] = useState('');
-  const [validityDays, setValidityDays] = useState<number | undefined>();
+  const [printedValidity, setPrintedValidity] = useState<number | undefined>();
+  // Lidl extended its vouchers to 100 days in October 2026; older receipts still say 30
+  const validityDays = store === 'Lidl' ? undefined : printedValidity;
   const [formError, setFormError] = useState('');
 
   // OCR state
@@ -120,7 +122,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
       if (res.bottlesCount !== undefined && (forceOverwrite || !userTouchedBottlesRef.current)) {
         setBottlesInput(String(res.bottlesCount));
       }
-      if (res.validityDays && !fromCode?.detectedValidityDays) setValidityDays(res.validityDays);
+      if (res.validityDays) setPrintedValidity(res.validityDays);
       if (res.expiryDate && (forceOverwrite || !userTouchedExpiryRef.current)) {
         setExpiresAtInput(res.expiryDate);
         setExpiryFromOcr(true);
@@ -157,7 +159,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     setOcrBusy(false);
     setExpiryFromOcr(false);
     setIssuedDate(initialScan?.detectedIssuedDate ?? '');
-    setValidityDays(initialScan?.detectedValidityDays);
+    setPrintedValidity(undefined);
     userTouchedStoreRef.current = false;
     userTouchedAmountRef.current = false;
     userTouchedBottlesRef.current = false;
@@ -165,7 +167,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
     if (editingVoucher) {
       setIssuedDate('');
-      setValidityDays(undefined);
+      setPrintedValidity(undefined);
       setCode(editingVoucher.code);
       setFormat(editingVoucher.format);
       applyStoreValue(editingVoucher.store);

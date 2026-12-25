@@ -66,8 +66,7 @@ describe('calculateExpiryDate', () => {
   });
 
   it('prefers the validity printed on the receipt', () => {
-    expect(parseDepositBarcode('201000102000001421103946').detectedValidityDays).toBe(30);
-    expect(calculateExpiryDate(scanned, 'Lidl', 30)).toBe('2027-01-23');
+    expect(calculateExpiryDate(scanned, 'Kaufland', 30)).toBe('2027-01-23');
   });
 
   it('returns null for stores without a limit', () => {

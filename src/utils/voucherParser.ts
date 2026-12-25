@@ -254,7 +254,7 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
   // 3a. Polish Lidl Tomra GS1-128 deposit voucher format (24 digits starting with 2010)
   // Real examples:
   // - 2010 0000 2 00050 1125216299 -> deposit packaging, 00050 groszy = 0,50 zł
-  // - 2010 0010 2 00000 1421103946 -> packaging without deposit, 0010 groszy = 0,10 zł, 30 days
+  // - 2010 0010 2 00000 1421103946 -> packaging without deposit, 0010 groszy = 0,10 zł
   if (/^2010\d{20}$/.test(code)) {
     const grosze5 = Number.parseInt(code.slice(9, 14), 10);
     if (!result.detectedStore) {
@@ -265,7 +265,6 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
     if (grosze5 > 0 && withoutDeposit > 0) return result;
     if (withoutDeposit >= 5 && withoutDeposit % 5 === 0) {
       result.detectedAmount = withoutDeposit / 100;
-      result.detectedValidityDays = 30;
       result.detectedHint = 'Rozpoznano kupon Lidl za opakowania bez kaucji i kwotę z kodu';
       return result;
     }

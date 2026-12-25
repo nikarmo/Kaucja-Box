@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Maximize2, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Maximize2, Pencil, RotateCcw, Share2, Trash2, X } from 'lucide-react';
 import type { Voucher } from '../types/voucher';
 import {
   formatBarcodeDisplay,
@@ -15,6 +15,7 @@ interface VoucherDetailSheetProps {
   onClose: () => void;
   onToggleRedeemed: (id: string) => void;
   onShowAtTill: () => void;
+  onShare: (voucher: Voucher) => Promise<void>;
   onEdit: (voucher: Voucher) => void;
   onDelete: (id: string) => void;
 }
@@ -24,11 +25,13 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
   onClose,
   onToggleRedeemed,
   onShowAtTill,
+  onShare,
   onEdit,
   onDelete,
 }) => {
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   if (!voucher) return null;
 
@@ -216,6 +219,21 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
                 </>
               )}
             </button>
+
+            {!isRedeemed && (
+              <button
+                type="button"
+                disabled={sharing}
+                onClick={() => {
+                  setSharing(true);
+                  void onShare(voucher).finally(() => setSharing(false));
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors disabled:opacity-60"
+              >
+                <Share2 className="w-4 h-4 text-muted shrink-0" />
+                <span>Udostępnij</span>
+              </button>
+            )}
 
             <div className="grid grid-cols-2 gap-2.5">
               <button

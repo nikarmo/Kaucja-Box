@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -13,6 +13,7 @@ import { DamagedDataNotice } from './components/DamagedDataNotice';
 import { BarcodeScanner } from './components/BarcodeScanner';
 import { MonthlyStatsView } from './components/MonthlyStatsView';
 import { AppSettingsView, OfflineIndicator, PWAInstallButton } from './components/PWAInstallPanel';
+import { SharedVoucherSheet } from './components/SharedVoucherSheet';
 import { TillView } from './components/TillView';
 import { VoucherDetailSheet } from './components/VoucherDetailSheet';
 import { VoucherFormSheet } from './components/VoucherFormSheet';
@@ -30,6 +31,8 @@ import {
   getStorePreset,
   getVoucherExpiryInfo,
 } from './utils/voucherParser';
+import { readVoucherLink, type SharedVoucher } from './utils/voucherLink';
+import { shareVoucher } from './utils/voucherShare';
 import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
 
 export default function App() {
@@ -59,6 +62,7 @@ export default function App() {
   const [editingVoucher, setEditingVoucher] = useState<Voucher | null>(null);
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
   const [showAtTill, setShowAtTill] = useState(false);
+  const [sharedVoucher, setSharedVoucher] = useState<SharedVoucher | null>(null);
   const [toast, setToast] = useState<{ message: string; onUndo?: () => void } | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
 
@@ -69,6 +73,20 @@ export default function App() {
   };
 
   const reminders = useExpiryReminders(vouchers);
+
+  // A voucher opened from a shared link
+  useEffect(() => {
+    const open = () => {
+      const shared = readVoucherLink(window.location.hash);
+      if (shared === undefined) return;
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      if (shared) setSharedVoucher(shared);
+      else showToast('Ten link do kuponu jest uszkodzony lub niepełny.');
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, []);
 
   const selectedVoucher = useMemo(
     () => vouchers.find((v) => v.id === selectedVoucherId) || null,
@@ -111,6 +129,16 @@ export default function App() {
   const handleBarcodeDetected = (result: ParsedBarcodeResult) => {
     setEditingVoucher(null);
     setPendingScan(result);
+  };
+
+  const handleShare = async (voucher: Voucher) => {
+    try {
+      const expiresAt = getVoucherExpiryInfo(voucher).dateIso;
+      const outcome = await shareVoucher({ ...voucher, expiresAt });
+      if (outcome === 'copied') showToast('Skopiowano opis i link do kuponu');
+    } catch {
+      showToast('Nie udało się udostępnić kuponu');
+    }
   };
 
   const handleSaveVoucher = (data: {
@@ -170,11 +198,24 @@ export default function App() {
     );
   };
 
+  const saveShared = () => {
+    if (!sharedVoucher) return;
+    if (!addVoucher(sharedVoucher)) return showToast(SAVE_ERROR);
+    setSharedVoucher(null);
+    setStatusFilter('active');
+    setStoreFilter('all');
+    setSearchQuery('');
+    setActiveTab('vouchers');
+    if (sharedVoucher.expiresAt) reminders.offerOnce();
+    showToast(`Zapisano kupon: ${sharedVoucher.store} · ${formatPLN(sharedVoucher.amount)}`);
+  };
+
   const isFormOpen = Boolean(pendingScan || editingVoucher);
   const theme = useTheme(selectedVoucher !== null && showAtTill);
 
-  useBackButton(isFormOpen || selectedVoucher !== null || activeTab !== 'vouchers', () => {
-    if (isFormOpen) closeForm();
+  useBackButton(sharedVoucher !== null || isFormOpen || selectedVoucher !== null || activeTab !== 'vouchers', () => {
+    if (sharedVoucher) setSharedVoucher(null);
+    else if (isFormOpen) closeForm();
     else if (selectedVoucher && showAtTill) setShowAtTill(false);
     else if (selectedVoucher) closeDetails();
     else setActiveTab('vouchers');
@@ -742,6 +783,7 @@ export default function App() {
         onClose={closeDetails}
         onToggleRedeemed={() => selectedVoucher && handleToggleRedeemed(selectedVoucher)}
         onShowAtTill={() => setShowAtTill(true)}
+        onShare={handleShare}
         onEdit={(v) => {
           closeDetails();
           setPendingScan(null);
@@ -758,6 +800,15 @@ export default function App() {
           voucher={selectedVoucher}
           onClose={() => setShowAtTill(false)}
           onRedeem={() => handleToggleRedeemed(selectedVoucher)}
+        />
+      )}
+
+      {sharedVoucher && (
+        <SharedVoucherSheet
+          voucher={sharedVoucher}
+          alreadySaved={findDuplicateByCode(sharedVoucher.code) !== undefined}
+          onSave={saveShared}
+          onClose={() => setSharedVoucher(null)}
         />
       )}
 

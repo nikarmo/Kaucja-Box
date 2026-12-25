@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import { useKeepAwake } from '../hooks/useKeepAwake';
+import { useShortHold } from '../hooks/useShortHold';
 import type { Voucher } from '../types/voucher';
 import { formatPLN } from '../utils/voucherParser';
 import { BarcodeCanvas } from './BarcodeCanvas';
@@ -14,14 +15,16 @@ interface TillViewProps {
 /** Full-screen code for the till; always white for the scanner, and the screen stays on. */
 export const TillView: React.FC<TillViewProps> = ({ voucher, onClose, onRedeem }) => {
   useKeepAwake();
+  const holdProps = useShortHold(onClose);
 
   return (
     <div
+      {...holdProps}
       role="dialog"
       data-theme="light"
       aria-modal="true"
       aria-label={`Kod do kasy: ${voucher.store}`}
-      className="fixed inset-0 z-50 bg-surface text-ink flex flex-col"
+      className="fixed inset-0 z-50 bg-surface text-ink flex flex-col select-none"
       style={{
         paddingTop: 'var(--inset-top)',
         paddingBottom: 'max(1rem, var(--inset-bottom))',
@@ -51,6 +54,7 @@ export const TillView: React.FC<TillViewProps> = ({ voucher, onClose, onRedeem }
           displayValue={false}
         />
         <p className="px-5 text-center font-mono text-sm break-all">{voucher.code}</p>
+        <p className="px-5 text-center text-xs text-muted">Przytrzymaj chwilę ekran, aby zamknąć</p>
       </div>
 
       {voucher.status === 'active' && (

@@ -9,48 +9,52 @@ export type SharedVoucher = Pick<
 const PUBLIC_URL = 'https://nikarmo.github.io/Kaucjusz/';
 const HASH_KEY = '#kupon=';
 
+const DEFAULT_FORMAT = 'CODE_128';
+const UNLIMITED = 'bezterminowo';
+
 /**
  * The voucher travels inside the link, after "#", which browsers never send to a
- * server. The note stays private.
+ * server: #kupon=Lidl;2.80;201000302002502009110980;2027-04-04;8
+ * The number of items (0 = unknown) and the code format are left out when not needed.
+ * The note stays private.
  */
 export function buildVoucherLink(voucher: SharedVoucher, appUrl = PUBLIC_URL): string {
-  const { code, format, store, amount, bottlesCount, scannedAt, expiresAt } = voucher;
-  const json = JSON.stringify([1, code, format, store, amount, bottlesCount ?? null, scannedAt, expiresAt]);
-  const binary = Array.from(new TextEncoder().encode(json), (b) => String.fromCharCode(b)).join('');
-  const encoded = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `${appUrl}${HASH_KEY}${encoded}`;
+  const { code, format, store, amount, bottlesCount, expiresAt } = voucher;
+  const fields = [store, amount.toFixed(2), code, expiresAt ?? UNLIMITED];
+  if (bottlesCount || format !== DEFAULT_FORMAT) fields.push(String(bottlesCount || 0));
+  if (format !== DEFAULT_FORMAT) fields.push(format);
+  return `${appUrl}${HASH_KEY}${fields.map(encodeURIComponent).join(';')}`;
 }
 
-const isText = (x: unknown, max: number): x is string =>
-  typeof x === 'string' && x.trim().length > 0 && x.length <= max;
+const isText = (x: string, max: number) => x.length > 0 && x.length <= max;
 
-function isDay(x: unknown): x is string {
-  const m = typeof x === 'string' ? x.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+function isDay(x: string): boolean {
+  const m = x.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m !== null && toIsoDate(m[1], m[2], m[3]) === x;
 }
 
 /** Undefined when the address holds no voucher, null when the link is damaged. */
-export function readVoucherLink(hash: string): SharedVoucher | null | undefined {
+export function readVoucherLink(hash: string, now = new Date()): SharedVoucher | null | undefined {
   if (!hash.startsWith(HASH_KEY)) return undefined;
   try {
-    const base64 = hash.slice(HASH_KEY.length).replace(/-/g, '+').replace(/_/g, '/');
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    const data: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-    if (!Array.isArray(data) || data[0] !== 1) return null;
-    const [, code, format, store, amount, bottles, scannedAt, expiresAt] = data as unknown[];
-    if (!isText(code, 200) || !isText(format, 30) || !isText(store, 60)) return null;
-    if (typeof amount !== 'number' || !(amount >= 0 && amount <= 10000)) return null;
-    if (bottles !== null && !(Number.isInteger(bottles) && (bottles as number) > 0)) return null;
-    if (!isText(scannedAt, 40) || Number.isNaN(Date.parse(scannedAt))) return null;
-    if (expiresAt !== null && !isDay(expiresAt)) return null;
+    let data = hash.slice(HASH_KEY.length);
+    // Some messengers encode the separators too
+    if (!data.includes(';')) data = decodeURIComponent(data);
+    const fields = data.split(';').map((field) => decodeURIComponent(field).trim());
+    if (fields.length < 4 || fields.length > 6) return null;
+    const [store, amount, code, expiry, bottles = '0', format = DEFAULT_FORMAT] = fields;
+    if (!isText(store, 60) || !isText(code, 200) || !/^\w{2,30}$/.test(format)) return null;
+    if (!/^\d{1,4}\.\d{2}$/.test(amount) || !/^\d{1,4}$/.test(bottles)) return null;
+    if (expiry !== UNLIMITED && !isDay(expiry)) return null;
     return {
-      code: code.trim(),
+      code,
       format,
-      store: store.trim(),
-      amount: Math.round(amount * 100) / 100,
-      bottlesCount: bottles === null ? undefined : (bottles as number),
-      scannedAt: new Date(scannedAt).toISOString(),
-      expiresAt,
+      store,
+      amount: Number(amount),
+      bottlesCount: Number(bottles) || undefined,
+      // The link does not say when the sender scanned the voucher
+      scannedAt: now.toISOString(),
+      expiresAt: expiry === UNLIMITED ? null : expiry,
     };
   } catch {
     return null;

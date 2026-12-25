@@ -328,7 +328,7 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(6rem+var(--inset-bottom))] lg:py-8">
-        {activeTab !== 'app' && <AppUpdateNotice state={appUpdate} />}
+        {activeTab !== 'app' && activeTab !== 'scanner' && <AppUpdateNotice state={appUpdate} />}
         {/* TAB 1: KUPONY (Main Voucher Ledger + Monthly Summary) */}
         {activeTab === 'vouchers' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -688,16 +688,13 @@ export default function App() {
 
         {/* TAB 2: SKANER */}
         {activeTab === 'scanner' && (
-          <div className="max-w-2xl mx-auto space-y-5">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-ink">
-                  Skanuj kupon z automatu
-                </h1>
-                <p className="text-sm text-muted mt-0.5">
-                  Skieruj aparat na kod kreskowy z butelkomatu lub wybierz zdjęcie kuponu.
-                </p>
-              </div>
+          <div className="max-w-2xl mx-auto -mt-2 lg:mt-0 space-y-5">
+            {/* On phones the space goes to the camera, so the shutter is visible without scrolling */}
+            <div className="sr-only lg:not-sr-only">
+              <h1 className="font-display text-2xl font-bold text-ink">Skanuj kupon z automatu</h1>
+              <p className="text-sm text-muted mt-0.5">
+                Skieruj aparat na kod kreskowy z butelkomatu lub wybierz zdjęcie kuponu.
+              </p>
             </div>
 
             <BarcodeScanner

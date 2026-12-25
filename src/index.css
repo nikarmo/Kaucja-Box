@@ -161,6 +161,18 @@
   padding-bottom: var(--inset-bottom);
 }
 
+/* Leaves room for both bars, the mode switch and the shutter on one screen */
+.scanner-preview {
+  min-height: 13rem;
+  max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 19.5rem);
+}
+
+@media (min-width: 64rem) {
+  .scanner-preview {
+    max-height: min(64vh, 100dvh - 21.5rem);
+  }
+}
+
 /* Bottom sheet that stays clear of both system bars */
 .sheet-safe {
   max-height: min(92dvh, calc(100dvh - var(--inset-top) - 0.5rem));

@@ -606,7 +606,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
       {mode === 'camera' ? (
         <div data-theme="light" className="bg-camera border border-camera-line rounded-2xl overflow-hidden shadow-sm">
           {/* Tall full-frame portrait camera preview */}
-          <div className="relative bg-camera aspect-[3/4] max-h-[64vh] w-full overflow-hidden flex items-center justify-center">
+          <div className="relative bg-camera scanner-preview aspect-[3/4] w-full overflow-hidden flex items-center justify-center">
             <video
               ref={videoRef}
               playsInline
@@ -734,28 +734,30 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
 
             {/* Camera Error Overlay */}
             {cameraState === 'error' && !capturedPreviewUrl && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-camera-alt text-white p-6 text-center">
-                <CameraOff className="w-8 h-8 text-white/60 mb-3" />
-                <p className="text-sm text-white/85 max-w-xs leading-relaxed">
-                  {errorMessage}
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void startCamera()}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white text-ink text-sm font-medium hover:bg-white/90 transition-colors"
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                    <span>Spróbuj ponownie</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => phoneCameraInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-brand text-white text-sm font-medium hover:bg-brand-hover transition-colors"
-                  >
-                    <Camera className="w-4 h-4" />
-                    <span>Aparat telefonu</span>
-                  </button>
+              <div className="absolute inset-0 overflow-y-auto flex bg-camera-alt text-white p-4 text-center">
+                <div className="m-auto flex flex-col items-center">
+                  <CameraOff className="w-8 h-8 shrink-0 text-white/60 mb-3" />
+                  <p className="text-sm text-white/85 max-w-xs leading-relaxed">
+                    {errorMessage}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void startCamera()}
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white text-ink text-sm font-medium hover:bg-white/90 transition-colors"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>Spróbuj ponownie</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => phoneCameraInputRef.current?.click()}
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-brand text-white text-sm font-medium hover:bg-brand-hover transition-colors"
+                    >
+                      <Camera className="w-4 h-4" />
+                      <span>Aparat telefonu</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

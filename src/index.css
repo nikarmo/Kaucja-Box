@@ -190,6 +190,11 @@
   padding-bottom: var(--inset-bottom);
 }
 
+/* Uses the whole height below the status bar */
+.sheet-tall {
+  max-height: calc(100dvh - var(--inset-top) - 0.5rem);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

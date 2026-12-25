@@ -167,7 +167,16 @@
   max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 19.5rem);
 }
 
+/* Fills the screen down to the bottom bar, so nothing below shows cut in half */
+.scanner-screen {
+  min-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 7.625rem);
+}
+
 @media (min-width: 64rem) {
+  .scanner-screen {
+    min-height: 0;
+  }
+
   .scanner-preview {
     max-height: min(64vh, 100dvh - 21.5rem);
   }

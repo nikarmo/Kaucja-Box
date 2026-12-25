@@ -674,7 +674,7 @@ export default function App() {
 
         {/* TAB 2: SKANER */}
         {activeTab === 'scanner' && (
-          <div className="max-w-2xl mx-auto -mt-2 -mb-5 lg:my-0 flex flex-col gap-5">
+          <div className="max-w-2xl mx-auto -mt-2 lg:mt-0 space-y-5">
             {/* On phones the space goes to the camera, so the shutter is visible without scrolling */}
             <div className="sr-only lg:not-sr-only">
               <h1 className="font-display text-2xl font-bold text-ink">Skanuj kupon z automatu</h1>
@@ -691,7 +691,7 @@ export default function App() {
               onIncomingDone={clearIncomingImage}
             />
 
-            <div className="hidden lg:block bg-surface border border-line rounded-2xl p-4 text-xs text-muted leading-relaxed">
+            <div className="bg-surface border border-line rounded-2xl p-4 text-xs text-muted leading-relaxed">
               <p className="font-semibold text-ink mb-1">Jak działa rozpoznawanie kwot?</p>
               <p>
                 Aplikacja odczytuje kody EAN-13, EAN-8, CODE-128 i QR. Dla standardowych kodów kaucyjnych zaczynających się od 20–29 automatycznie wylicza kwotę zwrotu z kodu, a następnie pozwala jednym dotknięciem potwierdzić sklep i zapisać kupon.

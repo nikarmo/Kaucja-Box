@@ -858,7 +858,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
       )}
 
       {mode === 'camera' && (
-        <p className="px-1 text-xs text-muted">
+        <p className="hidden lg:block px-1 text-xs text-muted">
           Cały kupon w kadrze ułatwia automatyczny odczyt sklepu i kwoty.
         </p>
       )}

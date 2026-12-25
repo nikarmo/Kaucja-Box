@@ -43,12 +43,12 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
       <button
         type="button"
         onClick={() => void install()}
-        className={`inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white font-semibold hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0 ${
-          compact ? 'min-h-[40px] px-3.5 py-2 text-xs' : 'min-h-[48px] px-5 py-2.5 text-sm w-full sm:w-auto'
+        className={`inline-flex items-center justify-center rounded-xl bg-brand text-white font-semibold hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0 ${
+          compact ? 'min-h-[40px] gap-1.5 px-3.5 py-2 text-xs' : 'min-h-[48px] gap-2 px-5 py-2.5 text-sm w-full sm:w-auto'
         }`}
       >
         <Download className="w-4 h-4 shrink-0" />
-        <span>Zainstaluj na telefonie</span>
+        <span>{compact ? 'Zainstaluj' : 'Zainstaluj na telefonie'}</span>
       </button>
     );
   }
@@ -59,12 +59,12 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface text-ink font-medium hover:bg-surface-hover transition-colors whitespace-nowrap shrink-0 ${
-            compact ? 'min-h-[40px] px-3 py-2 text-xs' : 'min-h-[44px] px-4 py-2 text-sm'
+          className={`inline-flex items-center justify-center rounded-xl border border-line-strong bg-surface text-ink font-medium hover:bg-surface-hover transition-colors whitespace-nowrap shrink-0 ${
+            compact ? 'min-h-[40px] gap-1.5 px-3.5 py-2 text-xs' : 'min-h-[44px] gap-2 px-4 py-2 text-sm'
           }`}
         >
           <Smartphone className="w-4 h-4 text-brand-ink shrink-0" />
-          <span>Dodaj na ekran główny</span>
+          <span>{compact ? 'Zainstaluj' : 'Dodaj na ekran główny'}</span>
         </button>
 
         {showIOSGuide && (

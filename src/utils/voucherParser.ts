@@ -351,22 +351,6 @@ export function computeEan13CheckDigit(first12: string): string {
   return String((10 - (sum % 10)) % 10);
 }
 
-export function generateSampleRvmBarcode(): ParsedBarcodeResult {
-  const templates = [
-    { prefix: '2910', store: 'Lidl', grosze: 650 },
-    { prefix: '2920', store: 'Biedronka', grosze: 450 },
-    { prefix: '2930', store: 'Kaufland', grosze: 800 },
-    { prefix: '2940', store: 'Netto', grosze: 350 },
-    { prefix: '2950', store: 'Żabka', grosze: 250 },
-  ];
-  const pick = templates[Math.floor(Math.random() * templates.length)];
-  const seq = String(Math.floor(100 + Math.random() * 899));
-  const amountDigits = String(pick.grosze).padStart(5, '0');
-  const base12 = `${pick.prefix}${seq}${amountDigits}`;
-  const fullCode = `${base12}${computeEan13CheckDigit(base12)}`;
-  return parseDepositBarcode(fullCode, 'EAN_13');
-}
-
 export function formatPLN(amount: number): string {
   return new Intl.NumberFormat('pl-PL', {
     style: 'currency',

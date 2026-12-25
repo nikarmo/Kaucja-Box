@@ -47,7 +47,6 @@ export default function App() {
     deleteVoucher,
     restoreVoucher,
     findDuplicateByCode,
-    loadSampleVouchers,
     importVouchersFromJSON,
     clearAllVouchers,
     damagedData,
@@ -479,19 +478,6 @@ export default function App() {
                         <ScanBarcode className="w-4 h-4 shrink-0" />
                         <span>Otwórz skaner</span>
                       </button>
-                      {vouchers.length === 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            showToast(
-                              loadSampleVouchers() ? 'Wczytano przykładowe kupony kaucyjne' : SAVE_ERROR
-                            );
-                          }}
-                          className="min-h-[44px] px-4 py-2 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
-                        >
-                          Wczytaj przykładowe kupony
-                        </button>
-                      )}
                     </div>
                   </div>
                 ) : (
@@ -758,11 +744,6 @@ export default function App() {
               reminders={reminders}
               theme={theme}
               onImportJSON={importVouchersFromJSON}
-              onLoadSamples={() => {
-                const ok = loadSampleVouchers();
-                showToast(ok ? 'Dodano przykładowe kupony' : SAVE_ERROR);
-                return ok;
-              }}
               onClearAll={() => {
                 const ok = clearAllVouchers();
                 showToast(ok ? 'Wyczyszczono pamięć kuponów' : SAVE_ERROR);

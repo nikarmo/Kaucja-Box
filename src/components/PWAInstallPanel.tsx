@@ -145,7 +145,6 @@ interface AppSettingsViewProps {
   };
   theme: { setting: ThemeSetting; setSetting: (setting: ThemeSetting) => void };
   onImportJSON: (text: string) => { added: number; skipped: number; error?: string };
-  onLoadSamples: () => boolean;
   onClearAll: () => boolean;
 }
 
@@ -155,7 +154,6 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   reminders,
   theme,
   onImportJSON,
-  onLoadSamples,
   onClearAll,
 }) => {
   const { isInstalled, isInstallable, isAndroid, isIOS } = usePWAInstall();
@@ -408,46 +406,32 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
         )}
       </section>
 
-      {/* Demo Data & Reset */}
-      <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
-        <h2 className="font-display text-base font-semibold text-ink">
-          Dane testowe i czyszczenie pamięci
-        </h2>
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              if (onLoadSamples()) setFeedback({ type: 'ok', text: 'Dodano przykładowe kupony z bieżącego i poprzedniego miesiąca.' });
-            }}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-brand-soft text-sm font-medium text-brand-ink hover:bg-brand-soft-hover transition-colors whitespace-nowrap"
-          >
-            Wczytaj przykładowe kupony
-          </button>
-
-          {vouchers.length > 0 &&
-            (!confirmClear ? (
-              <button
-                type="button"
-                onClick={() => setConfirmClear(true)}
-                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-danger-line text-sm font-medium text-danger-strong hover:bg-danger-soft transition-colors whitespace-nowrap"
-              >
-                <Trash2 className="w-4 h-4 shrink-0" />
-                <span>Wyczyść wszystkie dane</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmClear(false);
-                  if (onClearAll()) setFeedback({ type: 'ok', text: 'Wyczyszczono wszystkie zapisane kupony.' });
-                }}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#DC2626] text-sm font-semibold text-white hover:bg-[#B91C1C] transition-colors whitespace-nowrap"
-              >
-                Potwierdź usunięcie wszystkiego
-              </button>
-            ))}
-        </div>
-      </section>
+      {vouchers.length > 0 && (
+        <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
+          <h2 className="font-display text-base font-semibold text-ink">Czyszczenie pamięci</h2>
+          {!confirmClear ? (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-danger-line text-sm font-medium text-danger-strong hover:bg-danger-soft transition-colors whitespace-nowrap"
+            >
+              <Trash2 className="w-4 h-4 shrink-0" />
+              <span>Wyczyść wszystkie dane</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmClear(false);
+                if (onClearAll()) setFeedback({ type: 'ok', text: 'Wyczyszczono wszystkie zapisane kupony.' });
+              }}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#DC2626] text-sm font-semibold text-white hover:bg-[#B91C1C] transition-colors whitespace-nowrap"
+            >
+              Potwierdź usunięcie wszystkiego
+            </button>
+          )}
+        </section>
+      )}
     </div>
   );
 };

@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Voucher } from '../types/voucher';
-import { calculateExpiryDate, computeEan13CheckDigit } from '../utils/voucherParser';
 import {
   backupDamaged,
   createVoucherId,
@@ -14,87 +13,6 @@ import {
 
 export const SAVE_ERROR =
   'Nie udało się zapisać zmian — pamięć aplikacji jest pełna lub zablokowana.';
-
-
-function createSampleVouchers(): Voucher[] {
-  const now = new Date();
-  const makeDate = (daysAgo: number, hour: number, minute: number) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - daysAgo), hour, minute);
-    return d.toISOString();
-  };
-  const prevMonthDate = (day: number, hour: number, minute: number) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - 1, day, hour, minute);
-    return d.toISOString();
-  };
-
-  const ean = (prefix: string, seq: string, grosze: number) => {
-    const base = `${prefix}${seq}${String(grosze).padStart(5, '0')}`;
-    return `${base}${computeEan13CheckDigit(base)}`;
-  };
-
-  const rawSamples: Array<Omit<Voucher, 'expiresAt'>> = [
-    {
-      id: crypto.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-1`,
-      code: ean('2910', '418', 650),
-      format: 'EAN_13',
-      store: 'Lidl',
-      amount: 6.5,
-      bottlesCount: 13,
-      note: 'Butelki PET + puszki',
-      scannedAt: makeDate(0, 14, 22),
-      status: 'active',
-    },
-    {
-      id: crypto.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-2`,
-      code: ean('2920', '731', 450),
-      format: 'EAN_13',
-      store: 'Biedronka',
-      amount: 4.5,
-      bottlesCount: 9,
-      scannedAt: makeDate(2, 17, 45),
-      status: 'active',
-    },
-    {
-      id: crypto.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-3`,
-      code: ean('2930', '205', 800),
-      format: 'EAN_13',
-      store: 'Kaufland',
-      amount: 8.0,
-      bottlesCount: 14,
-      note: '4 szkło + 8 PET',
-      scannedAt: makeDate(5, 11, 10),
-      status: 'redeemed',
-      redeemedAt: makeDate(5, 11, 28),
-    },
-    {
-      id: crypto.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-4`,
-      code: ean('2910', '884', 550),
-      format: 'EAN_13',
-      store: 'Lidl',
-      amount: 5.5,
-      bottlesCount: 11,
-      scannedAt: prevMonthDate(19, 16, 15),
-      status: 'redeemed',
-      redeemedAt: prevMonthDate(19, 16, 40),
-    },
-    {
-      id: crypto.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-5`,
-      code: ean('2920', '119', 700),
-      format: 'EAN_13',
-      store: 'Biedronka',
-      amount: 7.0,
-      bottlesCount: 14,
-      scannedAt: prevMonthDate(8, 10, 5),
-      status: 'redeemed',
-      redeemedAt: prevMonthDate(8, 10, 22),
-    },
-  ];
-
-  return rawSamples.map((s) => ({
-    ...s,
-    expiresAt: calculateExpiryDate(s.scannedAt, s.store),
-  }));
-}
 
 function loadInitial(): LoadResult & { damagedBackups: string[] } {
   try {
@@ -193,12 +111,6 @@ export function useVouchers() {
     [vouchers]
   );
 
-  const loadSampleVouchers = useCallback((): boolean => {
-    const existingCodes = new Set(currentRef.current.map((v) => v.code));
-    const fresh = createSampleVouchers().filter((s) => !existingCodes.has(s.code));
-    return commit([...fresh, ...currentRef.current]);
-  }, [commit]);
-
   const importVouchersFromJSON = useCallback(
     (jsonText: string): { added: number; skipped: number; error?: string } => {
       const { vouchers: merged, added, skipped, error } = mergeImportedVouchers(
@@ -222,7 +134,6 @@ export function useVouchers() {
     deleteVoucher,
     restoreVoucher,
     findDuplicateByCode,
-    loadSampleVouchers,
     importVouchersFromJSON,
     clearAllVouchers,
     damagedData,

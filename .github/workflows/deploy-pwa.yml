@@ -118,6 +118,19 @@ jobs:
           fi
           unzip -tq dist/Kaucjusz.apk
 
+          # Zainstalowana aplikacja sprawdza version.json i pobiera plik z numerem wersji w nazwie
+          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          BADGING="$("$AAPT" dump badging dist/Kaucjusz.apk)"
+          VERSION_CODE="$(sed -nE "s/^package:.* versionCode='([0-9]+)'.*/\1/p" <<< "$BADGING")"
+          VERSION_NAME="$(sed -nE "s/^package:.* versionName='([^']+)'.*/\1/p" <<< "$BADGING")"
+          if [ -z "$VERSION_CODE" ] || [ -z "$VERSION_NAME" ]; then
+            echo "::error::Nie udało się odczytać wersji z pliku APK."
+            exit 1
+          fi
+          cp dist/Kaucjusz.apk "dist/Kaucjusz-${VERSION_CODE}.apk"
+          jq -n --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" \
+            '{versionCode: $code, versionName: $name, apk: "Kaucjusz-\($code).apk"}' | tee dist/version.json
+
       - name: Prześlij artefakt GitHub Pages
         uses: actions/upload-pages-artifact@v5
         with:

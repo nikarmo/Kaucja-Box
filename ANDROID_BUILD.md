@@ -62,3 +62,7 @@ Buildy `b15` i `b16` (`-test.apk`) miały jednorazowe klucze. Ich też nie da si
 
 - Po zmianie na `main` najpierw buduje się APK, a potem `Deploy PWA` publikuje stronę razem z tym plikiem. Gdy APK się nie zbuduje, na stronie zostaje poprzednia wersja.
 - Bez sekretów jest to wersja debug podpisana publicznym kluczem. Większej grupie udostępniaj dopiero wersję z własnym kluczem (przejście na niego wymaga odinstalowania wersji debug).
+
+## Aktualizacje w aplikacji
+
+Razem ze stroną publikują się `version.json` i `Kaucjusz-<versionCode>.apk`. Aplikacja na Androidzie sprawdza ten plik po uruchomieniu (potem co 12 godzin), pokazuje pasek o nowszej wersji i po dotknięciu „Aktualizuj” pobiera APK i otwiera instalator Androida. Instalację zawsze potwierdza użytkownik, a Android odrzuci plik podpisany innym kluczem.

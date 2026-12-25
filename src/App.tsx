@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { DamagedDataNotice } from './components/DamagedDataNotice';
+import { AppUpdateNotice } from './components/AppUpdatePanel';
 import { BarcodeScanner } from './components/BarcodeScanner';
 import { MonthlyStatsView } from './components/MonthlyStatsView';
 import { AppSettingsView, OfflineIndicator, PWAInstallButton } from './components/PWAInstallPanel';
@@ -17,6 +18,7 @@ import { SharedVoucherSheet } from './components/SharedVoucherSheet';
 import { TillView } from './components/TillView';
 import { VoucherDetailSheet } from './components/VoucherDetailSheet';
 import { VoucherFormSheet } from './components/VoucherFormSheet';
+import { useAppUpdate } from './hooks/useAppUpdate';
 import { useBackButton } from './hooks/useBackButton';
 import { useExpiryReminders } from './hooks/useExpiryReminders';
 import { useTheme } from './hooks/useTheme';
@@ -52,6 +54,7 @@ export default function App() {
     discardDamagedData,
   } = useVouchers();
 
+  const appUpdate = useAppUpdate();
   const [activeTab, setActiveTab] = useState<AppTab>('vouchers');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
@@ -325,6 +328,7 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(6rem+var(--inset-bottom))] lg:py-8">
+        {activeTab !== 'app' && <AppUpdateNotice state={appUpdate} />}
         {/* TAB 1: KUPONY (Main Voucher Ledger + Monthly Summary) */}
         {activeTab === 'vouchers' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -752,6 +756,7 @@ export default function App() {
             </div>
 
             <AppSettingsView
+              appUpdate={appUpdate}
               vouchers={vouchers}
               reminders={reminders}
               theme={theme}

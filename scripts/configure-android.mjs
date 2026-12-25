@@ -14,12 +14,13 @@ if (!fs.existsSync(appDir)) {
   process.exit(1);
 }
 
-// 1. Patch AndroidManifest.xml — camera permissions for barcode scanner
+// 1. Patch AndroidManifest.xml — camera for the barcode scanner, installing updates
 function patchManifest() {
   let xml = fs.readFileSync(manifestPath, 'utf8');
 
   const additions = [
     '<uses-permission android:name="android.permission.CAMERA" />',
+    '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
     '<uses-feature android:name="android.hardware.camera" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
   ].filter((line) => !xml.includes(line));
@@ -30,7 +31,7 @@ function patchManifest() {
       `    ${additions.join('\n    ')}\n</manifest>`
     );
     fs.writeFileSync(manifestPath, xml, 'utf8');
-    console.log('Zaktualizowano AndroidManifest.xml (uprawnienia aparatu).');
+    console.log('Zaktualizowano AndroidManifest.xml (uprawnienia aparatu i aktualizacji).');
   }
 
   // Vouchers shared from other apps and opened from links
@@ -62,17 +63,17 @@ function patchManifest() {
   }
 }
 
-// 1b. Native code: the plugin that receives shared vouchers
+// 1b. Native code: the plugins for shared vouchers and app updates
 function copyNativeSources() {
   const scriptDir = path.dirname(new URL(import.meta.url).pathname);
   const target = path.join(appDir, 'src', 'main', 'java', 'pl', 'kaucjusz', 'app');
   if (!fs.existsSync(path.join(target, 'MainActivity.java'))) {
     throw new Error(`Nie znaleziono MainActivity.java w ${target}.`);
   }
-  for (const file of ['MainActivity.java', 'SharedContentPlugin.java']) {
+  for (const file of ['MainActivity.java', 'SharedContentPlugin.java', 'AppUpdatePlugin.java']) {
     fs.copyFileSync(path.join(scriptDir, 'native', file), path.join(target, file));
   }
-  console.log('Skopiowano natywny kod odbierania udostępnionych kuponów.');
+  console.log('Skopiowano natywny kod (udostępnione kupony, aktualizacje).');
 }
 
 // 2. Copy persistent debug keystore (Base64) so CI debug builds keep a constant signature

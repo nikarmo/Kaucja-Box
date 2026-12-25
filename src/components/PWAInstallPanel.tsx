@@ -9,6 +9,8 @@ import {
   Trash2,
   WifiOff,
 } from 'lucide-react';
+import type { AppUpdateState } from '../hooks/useAppUpdate';
+import { AppUpdateCard } from './AppUpdatePanel';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import type { Voucher } from '../types/voucher';
 import type { ThemeSetting } from '../utils/theme';
@@ -104,6 +106,7 @@ const THEME_OPTIONS: { value: ThemeSetting; label: string }[] = [
 ];
 
 interface AppSettingsViewProps {
+  appUpdate: AppUpdateState;
   vouchers: Voucher[];
   reminders: {
     supported: boolean;
@@ -117,6 +120,7 @@ interface AppSettingsViewProps {
 }
 
 export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
+  appUpdate,
   vouchers,
   reminders,
   theme,
@@ -251,6 +255,8 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           </a>
         </section>
       )}
+
+      {appUpdate.supported && <AppUpdateCard state={appUpdate} />}
 
       <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
         <h2 id="theme-heading" className="font-display text-base font-semibold text-ink">

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   Camera,
   CameraOff,
@@ -47,6 +48,9 @@ interface BarcodeScannerProps {
 interface NativeImageCapture {
   takePhoto: () => Promise<Blob>;
 }
+
+/** For trying the page out; the installed app is for real vouchers only */
+const SHOW_TEST_VOUCHER = !Capacitor.isNativePlatform();
 
 const BLANK_POSTER =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -854,13 +858,15 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
             >
               Dalej — uzupełnij sklep i kwotę
             </button>
-            <button
-              type="button"
-              onClick={() => onDetected(generateSampleRvmBarcode())}
-              className="min-h-[48px] px-4 py-2.5 rounded-xl bg-brand-soft text-sm font-medium text-brand-ink hover:bg-brand-soft-hover transition-colors whitespace-nowrap"
-            >
-              Wypełnij testowy kod
-            </button>
+            {SHOW_TEST_VOUCHER && (
+              <button
+                type="button"
+                onClick={() => onDetected(generateSampleRvmBarcode())}
+                className="min-h-[48px] px-4 py-2.5 rounded-xl bg-brand-soft text-sm font-medium text-brand-ink hover:bg-brand-soft-hover transition-colors whitespace-nowrap"
+              >
+                Wypełnij testowy kod
+              </button>
+            )}
           </div>
         </form>
       )}
@@ -870,14 +876,16 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
           <p className="text-xs text-muted">
             Cały kupon w kadrze ułatwia automatyczny odczyt sklepu i kwoty.
           </p>
-          <button
-            type="button"
-            onClick={() => onDetected(generateSampleRvmBarcode())}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-brand-soft text-xs font-medium text-brand-ink hover:bg-brand-soft-hover transition-colors whitespace-nowrap shrink-0"
-          >
-            <QrCode className="w-3.5 h-3.5 shrink-0" />
-            <span>Testowy kupon</span>
-          </button>
+          {SHOW_TEST_VOUCHER && (
+            <button
+              type="button"
+              onClick={() => onDetected(generateSampleRvmBarcode())}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-brand-soft text-xs font-medium text-brand-ink hover:bg-brand-soft-hover transition-colors whitespace-nowrap shrink-0"
+            >
+              <QrCode className="w-3.5 h-3.5 shrink-0" />
+              <span>Testowy kupon</span>
+            </button>
+          )}
         </div>
       )}
     </div>

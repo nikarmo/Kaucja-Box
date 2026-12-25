@@ -55,3 +55,10 @@ Buildy `b15` i `b16` (`-test.apk`) miały jednorazowe klucze. Ich też nie da si
 
 - **Push na `main` / `master`, PR lub `workflow_dispatch`**: wersja bazowa z `package.json`, `versionName = <MAJOR.MINOR.PATCH>+b<RUN_NUM>`, artefakt `Kaucjusz-android-v<wersja>-b<RUN_NUM>`, plik `Kaucjusz-v<wersja>-b<RUN_NUM>-release.apk` (bez sekretów: `-debug.apk`).
 - **Tag `v*` (np. `v1.1.0`)**: `versionName = 1.1.0`, plik `Kaucjusz-v1.1.0-release.apk` automatycznie podpinany pod **GitHub Release**.
+
+## Stały link do APK
+
+`https://nikarmo.github.io/Kaucjusz/Kaucjusz.apk` pobiera najnowszą wersję z `main` bez konta GitHub.
+
+- Po zmianie na `main` najpierw buduje się APK, a potem `Deploy PWA` publikuje stronę razem z tym plikiem. Gdy APK się nie zbuduje, na stronie zostaje poprzednia wersja.
+- Bez sekretów jest to wersja debug podpisana publicznym kluczem. Większej grupie udostępniaj dopiero wersję z własnym kluczem (przejście na niego wymaga odinstalowania wersji debug).

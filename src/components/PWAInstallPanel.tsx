@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
@@ -123,7 +124,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   onLoadSamples,
   onClearAll,
 }) => {
-  const { isInstalled, isInstallable } = usePWAInstall();
+  const { isInstalled, isInstallable, isAndroid } = usePWAInstall();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [reminderError, setReminderError] = useState('');
@@ -230,6 +231,26 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           </div>
         )}
       </section>
+
+      {isAndroid && !Capacitor.isNativePlatform() && (
+        <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
+          <div>
+            <h2 className="font-display text-base font-semibold text-ink">Aplikacja na Androida (APK)</h2>
+            <p className="text-xs text-muted mt-1 leading-relaxed">
+              Dodatkowo przypomina o terminach i odbiera kupony z menu „Udostępnij”. Telefon poprosi
+              o zgodę na instalację z tego źródła. Kupony zapisane na stronie przenieś kopią JSON.
+            </p>
+          </div>
+          <a
+            href={`${import.meta.env.BASE_URL}Kaucjusz.apk`}
+            download="Kaucjusz.apk"
+            className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors"
+          >
+            <Download className="w-4 h-4 text-brand-ink shrink-0" />
+            <span>Pobierz najnowszy APK</span>
+          </a>
+        </section>
+      )}
 
       <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
         <h2 id="theme-heading" className="font-display text-base font-semibold text-ink">

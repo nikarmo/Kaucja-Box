@@ -99,6 +99,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          // The APK is a download, not a page of the app
+          navigateFallbackDenylist: [/\.apk$/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}', 'ocr/eng.traineddata'],
           // Only for old browsers without SIMD; cached on first use below
           globIgnores: ['ocr/tesseract-core-lstm.wasm.js'],

@@ -1,16 +1,21 @@
 name: Deploy PWA (GitHub Pages)
 
 on:
-  push:
+  # Strona zawiera plik APK, więc po zmianie na main publikuje się dopiero po jego zbudowaniu
+  workflow_run:
+    workflows: ['Build Android APK (Kaucjusz)']
+    types: [completed]
     branches:
       - main
       - master
+  push:
     tags:
       - 'v*'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -21,10 +26,15 @@ concurrency:
 jobs:
   build-pwa:
     name: Build PWA
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     steps:
       - name: Pobierz kod z repozytorium
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Skonfiguruj Node.js
         uses: actions/setup-node@v5
@@ -79,6 +89,34 @@ jobs:
           VITE_APP_BUILD_DATE: ${{ steps.version.outputs.build_date }}
           VITE_APP_IS_TAG: ${{ steps.version.outputs.is_tag }}
         run: npm run build
+
+      - name: Dołącz najnowszy APK (stały link do pobrania)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          PUBLISHED_APK: ${{ steps.pages.outputs.base_url }}/Kaucjusz.apk
+        run: |
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build-android-apk.yml/runs?branch=${BRANCH}&status=success&per_page=20" \
+              --jq '[.workflow_runs[] | select(.event != "pull_request")][0].id // empty')"
+          fi
+
+          mkdir -p "${RUNNER_TEMP}/apk"
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'Kaucjusz-android-*' --dir "${RUNNER_TEMP}/apk"; then
+            APK="$(find "${RUNNER_TEMP}/apk" -name '*.apk' | head -n 1)"
+          fi
+
+          if [ -n "${APK:-}" ]; then
+            cp "$APK" dist/Kaucjusz.apk
+            echo "Dołączono $(basename "$APK") z uruchomienia ${RUN_ID}."
+          elif curl -fsSL "$PUBLISHED_APK" -o dist/Kaucjusz.apk; then
+            echo "::warning::Artefakt APK wygasł — zostawiam plik, który jest już na stronie."
+          else
+            echo "::error::Brak pliku APK. Uruchom najpierw 'Build Android APK (Kaucjusz)' na gałęzi ${BRANCH}."
+            exit 1
+          fi
+          unzip -tq dist/Kaucjusz.apk
 
       - name: Prześlij artefakt GitHub Pages
         uses: actions/upload-pages-artifact@v5
